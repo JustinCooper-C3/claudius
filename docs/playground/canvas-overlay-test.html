@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Canvas Box-Drawing Overlay — Debug Test Page</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: hsl(25, 20%, 4%);
+    color: rgba(255, 248, 240, 0.87);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    padding: 2rem;
+    min-height: 100vh;
+  }
+
+  h1 {
+    font-size: 1.25rem;
+    font-weight: 500;
+    margin-bottom: 1rem;
+    color: rgba(255, 248, 240, 0.6);
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+  }
+
+  button {
+    background: hsl(24, 16%, 16%);
+    color: rgba(255, 248, 240, 0.87);
+    border: 1px solid hsl(24, 16%, 24%);
+    border-radius: 6px;
+    padding: 0.5rem 1rem;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.15s;
+  }
+  button:hover { background: hsl(24, 16%, 22%); }
+  button.active {
+    background: hsl(24, 30%, 24%);
+    border-color: hsl(24, 40%, 40%);
+  }
+
+  /* Debug info panel */
+  #debug-info {
+    background: hsl(24, 16%, 10%);
+    border: 1px solid hsl(24, 16%, 18%);
+    border-radius: 6px;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1.5rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    color: rgba(255, 248, 240, 0.6);
+    display: none;
+  }
+  #debug-info.visible { display: block; }
+  #debug-info .label { color: rgba(255, 248, 240, 0.4); }
+  #debug-info .value { color: rgba(255, 248, 240, 0.87); }
+
+  /* Code block — mirrors markdown.css exactly */
+  .code-wrapper {
+    position: relative;
+    display: inline-block;
+  }
+
+  pre.code-block {
+    background-color: hsl(24, 16%, 8%);
+    border-radius: 6px;
+    padding: 1em;
+    margin-top: 0;
+    margin-bottom: 1em;
+    overflow-x: auto;
+    line-height: 1.4;
+    font-family: 'JetBrains Mono', monospace;
+    max-width: round(down, 100%, 1ch);
+    position: relative;
+  }
+
+  /* Box-drawing tighter spacing — matches .code-block--box-drawing */
+  pre.code-block code {
+    background: none;
+    padding: 0;
+    border-radius: 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: rgba(255, 248, 240, 0.87);
+    white-space: pre;
+    word-break: normal;
+    overflow-wrap: normal;
+    font-variant-ligatures: none;
+    text-rendering: optimizeSpeed;
+    font-variant-numeric: tabular-nums lining-nums;
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+
+  /* Canvas overlay */
+  .code-wrapper canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+  }
+
+  /* Transparent chars when overlay active */
+  .box-char-hidden { color: transparent !important; }
+
+  /* CSS Grid character cell mode */
+  .char-grid-mode {
+    display: grid !important;
+    white-space: normal !important;
+  }
+
+  .char-grid-mode .char-cell {
+    display: block;
+    width: 1ch;
+    text-align: center;
+    overflow: hidden;
+    line-height: inherit;
+  }
+
+  /* Newline cell — forces grid to next row */
+  .char-grid-mode .char-newline {
+    grid-column: 1 / -1;
+    height: 0;
+  }
+</style>
+</head>
+<body>
+
+<h1>Canvas Box-Drawing Overlay — Debug</h1>
+
+<div class="controls">
+  <button id="btn-overlay" onclick="toggleOverlay()">Enable Canvas Overlay</button>
+  <button id="btn-charGrid" onclick="toggleCharGrid()">Enable Char Grid</button>
+  <button id="btn-grid" onclick="toggleGrid()">Show Cell Grid</button>
+  <button id="btn-debug" onclick="toggleDebug()">Show Debug Info</button>
+</div>
+
+<div id="debug-info"></div>
+
+<div class="code-wrapper" id="code-wrapper">
+  <pre class="code-block" id="code-block"><code id="code-content">┌─────────────────────────────────────────────────┐
+│  AppTopBar                                      │
+├─────────────────────────────────────────────────┤
+│                                                 │
+│     ┌───────────────────────────────────┐       │
+│     │     DROP ZONE                     │       │
+│     │     .docx  .epub  .txt  .md       │       │
+│     └───────────────────────────────────┘       │
+│                                                 │
+│     ┌─────────────────┐ ┌──────────────────┐    │
+│     │  Discover My    │ │  Just Import     │    │
+│     │  Book     ★     │ │                  │    │
+│     └─────────────────┘ └──────────────────┘    │
+│                                                 │
+└─────────────────────────────────────────────────┘</code></pre>
+</div>
+
+<script>
+// ── Box-drawing character set ──────────────────────────────────────
+const BOX_CHARS = new Set([
+  '\u2500', // ─
+  '\u2502', // │
+  '\u250C', // ┌
+  '\u2510', // ┐
+  '\u2514', // └
+  '\u2518', // ┘
+  '\u251C', // ├
+  '\u2524', // ┤
+  '\u252C', // ┬
+  '\u2534', // ┴
+  '\u253C', // ┼
+]);
+
+// ── State ──────────────────────────────────────────────────────────
+let overlayEnabled = false;
+let gridEnabled = false;
+let canvas = null;
+let ctx = null;
+let measurements = null;
+
+// ── Measurement ────────────────────────────────────────────────────
+function measureCell() {
+  const codeEl = document.getElementById('code-content');
+  const preEl = document.getElementById('code-block');
+
+  // Create a measurement span INSIDE the code element so it inherits
+  // the exact same font rendering context (font, size, variant, etc.)
+  const span = document.createElement('span');
+  span.textContent = 'X';
+  span.style.visibility = 'hidden';
+  span.style.position = 'absolute';
+  span.style.whiteSpace = 'pre';
+  codeEl.appendChild(span);
+
+  const rect = span.getBoundingClientRect();
+  const cellWidth = rect.width;
+  const cellHeight = rect.height;
+  codeEl.removeChild(span);
+
+  // Computed padding of the <pre>
+  const preStyle = getComputedStyle(preEl);
+  const padLeft = parseFloat(preStyle.paddingLeft);
+  const padTop = parseFloat(preStyle.paddingTop);
+
+  // Parse text content into rows
+  const text = codeEl.textContent;
+  const rows = text.split('\n');
+  const totalRows = rows.length;
+  const totalCols = Math.max(...rows.map(r => r.length));
+
+  // Count box-drawing chars
+  let boxCharCount = 0;
+  for (const row of rows) {
+    for (const ch of row) {
+      if (BOX_CHARS.has(ch)) boxCharCount++;
+    }
+  }
+
+  return {
+    cellWidth, cellHeight, padLeft, padTop,
+    totalRows, totalCols, boxCharCount, rows,
+    dpr: window.devicePixelRatio || 1,
+  };
+}
+
+// ── Debug info ─────────────────────────────────────────────────────
+function updateDebugInfo() {
+  const m = measurements || measureCell();
+  const el = document.getElementById('debug-info');
+  el.innerHTML = [
+    `<span class="label">cellWidth:</span> <span class="value">${m.cellWidth.toFixed(3)}px</span>`,
+    `<span class="label">cellHeight:</span> <span class="value">${m.cellHeight.toFixed(3)}px</span>`,
+    `<span class="label">padding:</span> <span class="value">${m.padLeft}px left, ${m.padTop}px top</span>`,
+    `<span class="label">grid:</span> <span class="value">${m.totalCols} cols × ${m.totalRows} rows</span>`,
+    `<span class="label">box chars:</span> <span class="value">${m.boxCharCount}</span>`,
+    `<span class="label">devicePixelRatio:</span> <span class="value">${m.dpr}</span>`,
+  ].join('<br>');
+}
+
+// ── Canvas setup ───────────────────────────────────────────────────
+function createCanvas() {
+  const wrapper = document.getElementById('code-wrapper');
+  const preEl = document.getElementById('code-block');
+  const m = measurements;
+  const dpr = m.dpr;
+
+  // Canvas covers the entire pre element
+  const preRect = preEl.getBoundingClientRect();
+  const wrapperRect = wrapper.getBoundingClientRect();
+
+  canvas = document.createElement('canvas');
+  const cssW = preRect.width;
+  const cssH = preRect.height;
+
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  canvas.style.width = cssW + 'px';
+  canvas.style.height = cssH + 'px';
+  // Position relative to wrapper (which is the offset parent)
+  canvas.style.top = (preRect.top - wrapperRect.top) + 'px';
+  canvas.style.left = (preRect.left - wrapperRect.left) + 'px';
+
+  ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  wrapper.appendChild(canvas);
+}
+
+function removeCanvas() {
+  if (canvas) {
+    canvas.remove();
+    canvas = null;
+    ctx = null;
+  }
+}
+
+// ── Draw primitives ────────────────────────────────────────────────
+// Each glyph draws lines that extend 1px past cell boundaries for
+// seamless connections, then we clip to the full canvas area (the
+// overdraw is handled by adjacent cells doing the same).
+// cx, cy = cell top-left corner in CSS px (already includes padding offset)
+function drawGlyph(char, cx, cy, cw, ch) {
+  const mx = cx + cw / 2;  // horizontal center
+  const my = cy + ch / 2;  // vertical center
+  const ext = 1;            // 1px extension past boundary
+
+  ctx.beginPath();
+
+  switch (char) {
+    case '\u2500': // ─  horizontal line
+      ctx.moveTo(cx - ext, my);
+      ctx.lineTo(cx + cw + ext, my);
+      break;
+
+    case '\u2502': // │  vertical line
+      ctx.moveTo(mx, cy - ext);
+      ctx.lineTo(mx, cy + ch + ext);
+      break;
+
+    case '\u250C': // ┌  top-left corner
+      ctx.moveTo(mx, cy + ch + ext);
+      ctx.lineTo(mx, my);
+      ctx.lineTo(cx + cw + ext, my);
+      break;
+
+    case '\u2510': // ┐  top-right corner
+      ctx.moveTo(cx - ext, my);
+      ctx.lineTo(mx, my);
+      ctx.lineTo(mx, cy + ch + ext);
+      break;
+
+    case '\u2514': // └  bottom-left corner
+      ctx.moveTo(mx, cy - ext);
+      ctx.lineTo(mx, my);
+      ctx.lineTo(cx + cw + ext, my);
+      break;
+
+    case '\u2518': // ┘  bottom-right corner
+      ctx.moveTo(cx - ext, my);
+      ctx.lineTo(mx, my);
+      ctx.lineTo(mx, cy - ext);
+      break;
+
+    case '\u251C': // ├  left T
+      ctx.moveTo(mx, cy - ext);
+      ctx.lineTo(mx, cy + ch + ext);
+      ctx.moveTo(mx, my);
+      ctx.lineTo(cx + cw + ext, my);
+      break;
+
+    case '\u2524': // ┤  right T
+      ctx.moveTo(mx, cy - ext);
+      ctx.lineTo(mx, cy + ch + ext);
+      ctx.moveTo(cx - ext, my);
+      ctx.lineTo(mx, my);
+      break;
+
+    case '\u252C': // ┬  top T
+      ctx.moveTo(cx - ext, my);
+      ctx.lineTo(cx + cw + ext, my);
+      ctx.moveTo(mx, my);
+      ctx.lineTo(mx, cy + ch + ext);
+      break;
+
+    case '\u2534': // ┴  bottom T
+      ctx.moveTo(cx - ext, my);
+      ctx.lineTo(cx + cw + ext, my);
+      ctx.moveTo(mx, my);
+      ctx.lineTo(mx, cy - ext);
+      break;
+
+    case '\u253C': // ┼  cross
+      ctx.moveTo(cx - ext, my);
+      ctx.lineTo(cx + cw + ext, my);
+      ctx.moveTo(mx, cy - ext);
+      ctx.lineTo(mx, cy + ch + ext);
+      break;
+  }
+
+  ctx.stroke();
+}
+
+// ── Render overlay ─────────────────────────────────────────────────
+function renderOverlay() {
+  if (!ctx || !measurements) return;
+  const m = measurements;
+  const { cellWidth: cw, cellHeight: ch } = m;
+  const codeEl = document.getElementById('code-content');
+  const preEl = document.getElementById('code-block');
+  const preRect = preEl.getBoundingClientRect();
+
+  // Clear canvas
+  ctx.clearRect(0, 0, canvas.width / m.dpr, canvas.height / m.dpr);
+
+  // Draw cell grid if enabled
+  if (gridEnabled) {
+    drawGrid();
+  }
+
+  // Set stroke style for box-drawing
+  ctx.strokeStyle = 'rgba(255, 248, 240, 0.87)';
+  ctx.fillStyle = 'rgba(255, 248, 240, 0.87)';
+  ctx.lineWidth = 1;
+  ctx.lineCap = 'square';
+  ctx.lineJoin = 'miter';
+
+  // Walk ALL text nodes in the code element and use Range to get
+  // the exact pixel position of each box-drawing character.
+  // This matches the browser's actual text layout — no accumulated error.
+  const range = document.createRange();
+  const walker = document.createTreeWalker(codeEl, NodeFilter.SHOW_TEXT);
+  const t0 = performance.now();
+
+  let node;
+  while ((node = walker.nextNode())) {
+    const text = node.textContent;
+    for (let i = 0; i < text.length; i++) {
+      const char = text[i];
+      if (!BOX_CHARS.has(char)) continue;
+
+      // Get the exact pixel rect of this character from the DOM
+      range.setStart(node, i);
+      range.setEnd(node, i + 1);
+      const charRect = range.getBoundingClientRect();
+
+      // Convert from viewport coords to canvas coords (relative to pre)
+      const cx = charRect.left - preRect.left;
+      const cy = charRect.top - preRect.top;
+      const charW = charRect.width;
+      const charH = charRect.height;
+
+      drawGlyph(char, cx, cy, charW, charH);
+    }
+  }
+
+  const t1 = performance.now();
+  console.log(`[canvas] rendered ${m.boxCharCount} glyphs in ${(t1 - t0).toFixed(1)}ms`);
+}
+
+// ── Grid overlay ───────────────────────────────────────────────────
+function drawGrid() {
+  if (!ctx || !measurements) return;
+  const m = measurements;
+  const { cellWidth: cw, cellHeight: ch, padLeft, padTop, totalRows, totalCols } = m;
+
+  ctx.strokeStyle = 'rgba(255, 248, 240, 0.08)';
+  ctx.lineWidth = 0.5;
+
+  // Vertical lines
+  for (let c = 0; c <= totalCols; c++) {
+    const x = padLeft + c * cw;
+    ctx.beginPath();
+    ctx.moveTo(x, padTop);
+    ctx.lineTo(x, padTop + totalRows * ch);
+    ctx.stroke();
+  }
+
+  // Horizontal lines
+  for (let r = 0; r <= totalRows; r++) {
+    const y = padTop + r * ch;
+    ctx.beginPath();
+    ctx.moveTo(padLeft, y);
+    ctx.lineTo(padLeft + totalCols * cw, y);
+    ctx.stroke();
+  }
+}
+
+// ── Hide/show original box-drawing chars ───────────────────────────
+function hideBoxChars() {
+  const codeEl = document.getElementById('code-content');
+  const text = codeEl.textContent;
+
+  // Rebuild innerHTML with spans wrapping box-drawing chars
+  let html = '';
+  for (const ch of text) {
+    if (BOX_CHARS.has(ch)) {
+      html += `<span class="box-char-hidden">${ch}</span>`;
+    } else {
+      // Escape HTML entities
+      html += ch.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+  }
+  codeEl.innerHTML = html;
+}
+
+function restoreBoxChars() {
+  const codeEl = document.getElementById('code-content');
+  // textContent strips all HTML, restoring plain text
+  codeEl.textContent = codeEl.textContent;
+}
+
+// ── Toggle handlers ────────────────────────────────────────────────
+function toggleOverlay() {
+  const btn = document.getElementById('btn-overlay');
+  overlayEnabled = !overlayEnabled;
+
+  if (overlayEnabled) {
+    btn.textContent = 'Disable Canvas Overlay';
+    btn.classList.add('active');
+    measurements = measureCell();
+    updateDebugInfo();
+    createCanvas();
+    hideBoxChars();
+    renderOverlay();
+  } else {
+    btn.textContent = 'Enable Canvas Overlay';
+    btn.classList.remove('active');
+    removeCanvas();
+    restoreBoxChars();
+  }
+}
+
+function toggleGrid() {
+  const btn = document.getElementById('btn-grid');
+  gridEnabled = !gridEnabled;
+
+  if (gridEnabled) {
+    btn.textContent = 'Hide Cell Grid';
+    btn.classList.add('active');
+  } else {
+    btn.textContent = 'Show Cell Grid';
+    btn.classList.remove('active');
+  }
+
+  if (overlayEnabled) {
+    renderOverlay();
+  }
+}
+
+function toggleDebug() {
+  const btn = document.getElementById('btn-debug');
+  const el = document.getElementById('debug-info');
+  const visible = el.classList.toggle('visible');
+  btn.textContent = visible ? 'Hide Debug Info' : 'Show Debug Info';
+  btn.classList.toggle('active', visible);
+  if (visible) {
+    measurements = measurements || measureCell();
+    updateDebugInfo();
+  }
+}
+
+// ── CSS Grid character cell mode ───────────────────────────────────
+let charGridEnabled = false;
+let originalCodeHTML = null;
+
+function enableCharGrid() {
+  const codeEl = document.getElementById('code-content');
+  const text = codeEl.textContent;
+
+  // Save original HTML for restore
+  originalCodeHTML = codeEl.innerHTML;
+
+  // Find the max line length for grid columns
+  const lines = text.split('\n');
+  const maxCols = Math.max(...lines.map(l => [...l].length));
+
+  // Wrap every character in a span with width: 1ch
+  let html = '';
+  for (let row = 0; row < lines.length; row++) {
+    const chars = [...lines[row]]; // spread for multi-byte
+    for (let col = 0; col < chars.length; col++) {
+      const ch = chars[col];
+      const escaped = ch.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      html += `<span class="char-cell">${escaped}</span>`;
+    }
+    if (row < lines.length - 1) {
+      html += '\n';
+    }
+  }
+
+  codeEl.innerHTML = html;
+  codeEl.style.display = 'grid';
+  codeEl.style.gridTemplateColumns = `repeat(${maxCols}, 1ch)`;
+  codeEl.style.whiteSpace = 'normal';
+  codeEl.style.lineHeight = '1.4';
+}
+
+function disableCharGrid() {
+  const codeEl = document.getElementById('code-content');
+  if (originalCodeHTML !== null) {
+    codeEl.innerHTML = originalCodeHTML;
+    originalCodeHTML = null;
+  }
+  codeEl.style.display = '';
+  codeEl.style.gridTemplateColumns = '';
+  codeEl.style.whiteSpace = '';
+  codeEl.style.lineHeight = '';
+}
+
+function toggleCharGrid() {
+  charGridEnabled = !charGridEnabled;
+  const btn = document.getElementById('btn-charGrid');
+  btn.textContent = charGridEnabled ? 'Disable Char Grid' : 'Enable Char Grid';
+  btn.classList.toggle('active', charGridEnabled);
+
+  if (charGridEnabled) {
+    // Disable canvas overlay if active — they conflict
+    if (overlayEnabled) toggleOverlay();
+    enableCharGrid();
+  } else {
+    disableCharGrid();
+  }
+}
+
+// Re-render on resize (font metrics may shift)
+window.addEventListener('resize', () => {
+  if (overlayEnabled) {
+    removeCanvas();
+    measurements = measureCell();
+    updateDebugInfo();
+    createCanvas();
+    renderOverlay();
+  }
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claudius - Font Comparison Playground</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&family=Pixelify+Sans:wght@400;500;600;700&family=VT323&family=JetBrains+Mono:wght@400;700&family=IBM+Plex+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Fira+Code:wght@400;500;700&family=Source+Code+Pro:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ========== RESET ========== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ========== CSS CUSTOM PROPERTIES (Ink-Pixel Dark) ========== */
+:root {
+  --base: hsl(25, 20%, 4%);
+  --surface: hsl(24, 16%, 8%);
+  --surface-hover: hsl(24, 16%, 12%);
+  --sunken: hsl(25, 20%, 2%);
+  --elevated: hsl(22, 14%, 11%);
+  --stroke: hsl(30, 10%, 20%);
+  --primary: hsl(30, 26%, 44%);
+  --accent: hsl(28, 53%, 54%);
+  --text-default: rgba(255, 248, 240, 0.87);
+  --text-secondary: rgba(255, 248, 240, 0.62);
+  --text-muted: rgba(255, 248, 240, 0.42);
+  --text-inverse: #0C0A08;
+  --success: hsl(145, 55%, 42%);
+  --danger: hsl(0, 65%, 50%);
+  --status-running: hsl(28, 53%, 54%);
+  --status-done: hsl(145, 55%, 42%);
+  --model-color: hsl(270, 45%, 62%);
+  --model-bg: hsl(270, 45%, 12%);
+
+  --font-heading: 'Press Start 2P', cursive;
+  --font-body: 'Silkscreen', sans-serif;
+  --font-mono: monospace;
+
+  --radius: 0px;
+  --font-scale: 1;
+  --fs-xs: calc(6px * var(--font-scale));
+  --fs-sm: calc(8px * var(--font-scale));
+  --fs-body: calc(11px * var(--font-scale));
+  --fs-md: calc(12px * var(--font-scale));
+  --fs-lg: calc(13px * var(--font-scale));
+  --fs-heading: calc(10px * var(--font-scale));
+  --fs-code: calc(12px * var(--font-scale));
+  --fs-label: calc(9px * var(--font-scale));
+  --fs-count: calc(10px * var(--font-scale));
+  --font-chat: var(--font-body);
+}
+
+html, body {
+  height: 100%;
+  font-family: var(--font-body);
+  font-size: var(--fs-lg);
+  line-height: 1.5;
+  color: var(--text-default);
+  background: var(--base);
+}
+
+/* ========== FONT SWITCHER (fixed top bar) ========== */
+.font-switcher {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  background: hsl(24, 16%, 6%);
+  border-bottom: 2px solid var(--accent);
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.font-switcher label {
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--stroke);
+  transition: all 150ms ease;
+}
+
+.font-switcher label:hover {
+  border-color: var(--primary);
+  color: var(--text-default);
+}
+
+.font-switcher label.active {
+  border-color: var(--accent);
+  background: hsl(28, 53%, 54%, 0.12);
+  color: var(--accent);
+}
+
+.font-switcher input[type="radio"] {
+  accent-color: var(--accent);
+}
+
+.switcher-title {
+  font-family: 'Press Start 2P', cursive;
+  font-size: var(--fs-label);
+  color: var(--accent);
+  margin-right: 8px;
+  white-space: nowrap;
+}
+
+.font-info {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: var(--fs-body);
+  color: var(--text-muted);
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.font-info span {
+  color: var(--text-secondary);
+}
+
+/* ========== APP LAYOUT ========== */
+.app {
+  margin-top: 94px;
+  height: calc(100vh - 94px);
+  display: flex;
+}
+
+/* ========== SIDEBAR ========== */
+.sidebar {
+  width: 260px;
+  min-width: 260px;
+  background: var(--surface);
+  border-right: 1px solid var(--stroke);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sidebar-header {
+  padding: 14px 14px 10px;
+  border-bottom: 1px solid var(--stroke);
+}
+
+.sidebar-header h2 {
+  font-family: var(--font-heading);
+  font-size: var(--fs-count);
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+
+.sidebar-header .codebase-count {
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  color: var(--text-muted);
+}
+
+.sidebar-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 0;
+}
+
+.codebase-group {
+  margin-bottom: 2px;
+}
+
+.codebase-name {
+  font-family: var(--font-body);
+  font-size: var(--fs-code);
+  font-weight: 700;
+  color: var(--text-secondary);
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.codebase-name:hover {
+  background: var(--surface-hover);
+  color: var(--text-default);
+}
+
+.codebase-name .chevron {
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+  transition: transform 150ms ease;
+}
+
+.codebase-name .chevron.open {
+  transform: rotate(90deg);
+}
+
+.section-header {
+  font-family: var(--font-heading);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  padding: 10px 14px 4px 24px;
+  text-transform: uppercase;
+}
+
+.session-row {
+  padding: 6px 14px 6px 24px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.session-row:hover {
+  background: var(--surface-hover);
+}
+
+.session-row.active {
+  background: hsl(28, 53%, 54%, 0.08);
+  border-left: 2px solid var(--accent);
+  padding-left: 22px;
+}
+
+.session-title {
+  font-family: var(--font-body);
+  font-size: var(--fs-code);
+  color: var(--text-default);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.session-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-count);
+}
+
+.session-tag {
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  color: var(--model-color);
+  background: var(--model-bg);
+  padding: 1px 5px;
+}
+
+.session-age {
+  font-family: var(--font-body);
+  font-size: var(--fs-count);
+  color: var(--text-muted);
+}
+
+/* ========== MAIN AREA ========== */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* ========== TAB BAR ========== */
+.tab-bar {
+  display: flex;
+  background: var(--surface);
+  border-bottom: 1px solid var(--stroke);
+  overflow-x: auto;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  font-family: var(--font-body);
+  font-size: var(--fs-code);
+  color: var(--text-muted);
+  border-right: 1px solid var(--stroke);
+  cursor: pointer;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.tab:hover {
+  color: var(--text-secondary);
+  background: var(--surface-hover);
+}
+
+.tab.active {
+  color: var(--text-default);
+  background: var(--base);
+  border-bottom: 2px solid var(--accent);
+  margin-bottom: -1px;
+}
+
+.tab .status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.tab .status-dot.running {
+  background: var(--status-running);
+  box-shadow: 0 0 4px var(--status-running);
+}
+
+.tab .status-dot.done {
+  background: var(--status-done);
+}
+
+/* ========== CHAT AREA ========== */
+.chat-area {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.message {
+  max-width: 780px;
+  width: 100%;
+}
+
+.message-role {
+  font-family: var(--font-heading);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+}
+
+.message-role.user {
+  color: var(--primary);
+}
+
+.message-role.assistant {
+  color: var(--accent);
+}
+
+.message-body {
+  font-family: var(--font-chat);
+  font-size: var(--fs-lg);
+  line-height: 1.6;
+  color: var(--text-default);
+}
+
+.message-body p {
+  margin-bottom: 10px;
+}
+
+.message-body p:last-child {
+  margin-bottom: 0;
+}
+
+.message-body ul {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+
+.message-body li {
+  margin-bottom: 4px;
+  color: var(--text-secondary);
+}
+
+.message-body li strong {
+  color: var(--text-default);
+}
+
+.inline-code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  background: var(--elevated);
+  border: 1px solid var(--stroke);
+  padding: 1px 5px;
+  color: var(--accent);
+}
+
+.code-block {
+  background: var(--sunken);
+  border: 1px solid var(--stroke);
+  padding: 12px;
+  margin: 10px 0;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  line-height: 1.55;
+}
+
+.code-block .kw { color: var(--accent); }
+.code-block .str { color: var(--success); }
+.code-block .cmt { color: var(--text-muted); font-style: italic; }
+.code-block .fn { color: hsl(210, 65%, 65%); }
+.code-block .type { color: var(--model-color); }
+.code-block .num { color: hsl(38, 85%, 55%); }
+.code-block .op { color: var(--text-secondary); }
+
+/* ========== INPUT AREA ========== */
+.input-area {
+  padding: 12px 24px 16px;
+  border-top: 1px solid var(--stroke);
+  background: var(--surface);
+}
+
+.input-box {
+  background: var(--sunken);
+  border: 1px solid var(--stroke);
+  padding: 10px 14px;
+  font-family: var(--font-chat);
+  font-size: var(--fs-lg);
+  color: var(--text-muted);
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.input-box span:last-child {
+  font-family: var(--font-mono);
+  font-size: var(--fs-count);
+  color: var(--text-muted);
+  opacity: 0.5;
+}
+
+/* ========== SCROLLBAR ========== */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--stroke); }
+::-webkit-scrollbar-thumb:hover { background: var(--primary); }
+</style>
+</head>
+<body>
+
+<!-- ========== FONT SWITCHER ========== -->
+<div class="font-switcher" id="switcher">
+  <span class="switcher-title">FONT:</span>
+  <label class="active">
+    <input type="radio" name="font" value="current" checked>
+    Current
+  </label>
+  <label>
+    <input type="radio" name="font" value="pixelify">
+    Pixelify Sans
+  </label>
+  <label>
+    <input type="radio" name="font" value="vt323">
+    VT323
+  </label>
+  <label>
+    <input type="radio" name="font" value="all-pixelify">
+    All Pixelify
+  </label>
+  <label>
+    <input type="radio" name="font" value="mixed">
+    Mixed
+  </label>
+  <span class="font-info" id="fontInfo">
+    H: <span id="infoH">Press Start 2P</span> &middot;
+    B: <span id="infoB">Silkscreen</span> &middot;
+    M: <span id="infoM">monospace</span>
+  </span>
+  <span style="display:inline-flex;align-items:center;gap:6px;margin-left:16px;border-left:1px solid var(--stroke);padding-left:16px;">
+    <span style="font-size:10px;color:var(--text-muted);">SIZE:</span>
+    <input type="range" id="fontSizeSlider" min="8" max="20" value="13" step="1" style="width:100px;accent-color:var(--accent);cursor:pointer;">
+    <span id="fontSizeLabel" style="font-size:11px;color:var(--text-secondary);min-width:28px;">13px</span>
+  </span>
+</div>
+<div class="font-switcher" style="top:42px;border-top:none;padding-top:4px;">
+  <span class="switcher-title">CHAT:</span>
+  <label class="active">
+    <input type="radio" name="chatfont" value="inherit" checked>
+    Same as UI
+  </label>
+  <label>
+    <input type="radio" name="chatfont" value="jetbrains">
+    JetBrains Mono
+  </label>
+  <label>
+    <input type="radio" name="chatfont" value="ibm">
+    IBM Plex Mono
+  </label>
+  <label>
+    <input type="radio" name="chatfont" value="inter">
+    Inter
+  </label>
+  <label>
+    <input type="radio" name="chatfont" value="space">
+    Space Mono
+  </label>
+  <label>
+    <input type="radio" name="chatfont" value="fira">
+    Fira Code
+  </label>
+  <label>
+    <input type="radio" name="chatfont" value="source">
+    Source Code Pro
+  </label>
+  <span class="font-info" id="chatFontInfo">Chat: <span id="infoChatFont">inherited</span></span>
+</div>
+
+<!-- ========== APP MOCKUP ========== -->
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <h2>sibling-project</h2>
+      <div class="codebase-count">2 codebases &middot; 7 sessions</div>
+    </div>
+    <div class="sidebar-content">
+
+      <!-- Codebase: api-service (expanded) -->
+      <div class="codebase-group">
+        <div class="codebase-name">
+          <span class="chevron open">&#9654;</span>
+          api-service
+        </div>
+        <div class="section-header">Active</div>
+        <div class="session-row active">
+          <div class="session-title">Agent memory consolidation</div>
+          <div class="session-meta">
+            <span class="session-tag">opus-4</span>
+            <span class="session-age">3m ago</span>
+          </div>
+        </div>
+        <div class="session-row">
+          <div class="session-title">Persona tuning</div>
+          <div class="session-meta">
+            <span class="session-tag">sonnet-4</span>
+            <span class="session-age">12m ago</span>
+          </div>
+        </div>
+        <div class="section-header">Recent</div>
+        <div class="session-row">
+          <div class="session-title">Fix webhook retry logic</div>
+          <div class="session-meta">
+            <span class="session-tag">opus-4</span>
+            <span class="session-age">2h ago</span>
+          </div>
+        </div>
+        <div class="session-row">
+          <div class="session-title">Refactor event sourcing pipeline</div>
+          <div class="session-meta">
+            <span class="session-tag">sonnet-4</span>
+            <span class="session-age">5h ago</span>
+          </div>
+        </div>
+        <div class="session-row">
+          <div class="session-title">Add multi-agent orchestration tests</div>
+          <div class="session-meta">
+            <span class="session-tag">opus-4</span>
+            <span class="session-age">1d ago</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Codebase: prometheus (collapsed) -->
+      <div class="codebase-group">
+        <div class="codebase-name">
+          <span class="chevron">&#9654;</span>
+          prometheus
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- TAB BAR -->
+    <div class="tab-bar">
+      <div class="tab active">
+        <span class="status-dot running"></span>
+        Agent memory consolidation
+      </div>
+      <div class="tab">
+        <span class="status-dot done"></span>
+        Persona tuning
+      </div>
+      <div class="tab">
+        Multi-agent orchestration
+      </div>
+    </div>
+
+    <!-- CHAT -->
+    <div class="chat-area">
+
+      <!-- User message 1 -->
+      <div class="message">
+        <div class="message-role user">You</div>
+        <div class="message-body">
+          <p>I want to consolidate the agent memory system. Right now each agent stores memories independently with no shared context. Design a memory router that can dispatch to per-tier storage while maintaining a unified query interface.</p>
+        </div>
+      </div>
+
+      <!-- Assistant message 1 -->
+      <div class="message">
+        <div class="message-role assistant">Claude</div>
+        <div class="message-body">
+          <p>Good call on unifying this. The current approach where each agent manages its own memory silo creates blind spots when agents need cross-context awareness. Here's what I'd propose for the <span class="inline-code">useWorkspace.ts</span> composable and the underlying Rust layer.</p>
+
+          <p>The core idea is a <strong>MemoryRouter</strong> that sits between the agent loop and the actual storage backends. It inspects each memory operation's metadata to determine which tier handles it, then fans out queries across all relevant tiers for retrieval.</p>
+
+          <div class="code-block"><span class="cmt">// Memory router — dispatches to per-tier storage backends</span>
+<span class="kw">export interface</span> <span class="type">MemoryRouter</span> {
+  <span class="fn">store</span>(entry: <span class="type">MemoryEntry</span>): <span class="type">Promise</span>&lt;<span class="type">void</span>&gt;
+  <span class="fn">query</span>(filter: <span class="type">QueryFilter</span>): <span class="type">Promise</span>&lt;<span class="type">MemoryEntry</span>[]&gt;
+  <span class="fn">consolidate</span>(agentId: <span class="type">string</span>): <span class="type">Promise</span>&lt;<span class="type">ConsolidationResult</span>&gt;
+}
+
+<span class="cmt">// Each tier handles a specific retention policy</span>
+<span class="kw">export interface</span> <span class="type">StorageTier</span> {
+  <span class="kw">readonly</span> name: <span class="type">string</span>
+  <span class="kw">readonly</span> retention: <span class="type">RetentionPolicy</span>
+  <span class="fn">write</span>(entries: <span class="type">MemoryEntry</span>[]): <span class="type">Promise</span>&lt;<span class="type">void</span>&gt;
+  <span class="fn">read</span>(filter: <span class="type">QueryFilter</span>): <span class="type">Promise</span>&lt;<span class="type">MemoryEntry</span>[]&gt;
+  <span class="fn">prune</span>(before: <span class="type">Date</span>): <span class="type">Promise</span>&lt;<span class="num">number</span>&gt;
+}</div>
+
+          <p>The key design decisions here are:</p>
+          <ul>
+            <li><strong>Tier-based routing</strong> — ephemeral, working, and long-term memory each get their own storage backend with different retention policies and query optimizations</li>
+            <li><strong>Fan-out queries</strong> — when an agent queries memory, the router hits all tiers in parallel and merges results by relevance score, so no single tier becomes a bottleneck</li>
+            <li><strong>Consolidation passes</strong> — a background job periodically promotes high-value ephemeral memories to working memory, and distills working memory into long-term summaries</li>
+            <li><strong>Agent isolation preserved</strong> — each agent still has its own namespace within each tier, but the router can optionally include cross-agent results when the query scope allows it</li>
+          </ul>
+
+          <p>The Rust side would implement <span class="inline-code">StorageTier</span> as a trait with SQLite and in-memory backends. The consolidation logic runs on a configurable interval via <span class="inline-code">tokio::time::interval</span> and emits events through the existing <span class="inline-code">SystemEvent</span> channel so the UI can show progress.</p>
+        </div>
+      </div>
+
+      <!-- User message 2 -->
+      <div class="message">
+        <div class="message-role user">You</div>
+        <div class="message-body">
+          <p>That looks solid. Show me how the Rust trait would look with the async_trait pattern we use in core.</p>
+        </div>
+      </div>
+
+      <!-- Assistant message 2 -->
+      <div class="message">
+        <div class="message-role assistant">Claude</div>
+        <div class="message-body">
+          <p>Here's the core trait following our <span class="inline-code">async_trait</span> on core traits, native async elsewhere convention. This goes in <span class="inline-code">core/memory/traits.rs</span>:</p>
+
+          <div class="code-block"><span class="kw">use</span> async_trait::async_trait;
+<span class="kw">use</span> crate::core::memory::types::{
+    <span class="type">MemoryEntry</span>, <span class="type">QueryFilter</span>, <span class="type">MemoryResult</span>,
+    <span class="type">ConsolidationResult</span>, <span class="type">RetentionPolicy</span>,
+};
+
+<span class="cmt">/// Storage backend for a single memory tier.</span>
+<span class="cmt">/// Implementations live in features/memory/.</span>
+#[async_trait]
+<span class="kw">pub trait</span> <span class="type">StorageTier</span>: <span class="type">Send</span> + <span class="type">Sync</span> {
+    <span class="kw">fn</span> <span class="fn">name</span>(&amp;<span class="kw">self</span>) -&gt; &amp;<span class="type">str</span>;
+    <span class="kw">fn</span> <span class="fn">retention</span>(&amp;<span class="kw">self</span>) -&gt; <span class="type">RetentionPolicy</span>;
+
+    <span class="kw">async fn</span> <span class="fn">write</span>(&amp;<span class="kw">self</span>, entries: <span class="type">Vec</span>&lt;<span class="type">MemoryEntry</span>&gt;) -&gt; <span class="type">MemoryResult</span>&lt;()&gt;;
+    <span class="kw">async fn</span> <span class="fn">read</span>(&amp;<span class="kw">self</span>, filter: &amp;<span class="type">QueryFilter</span>) -&gt; <span class="type">MemoryResult</span>&lt;<span class="type">Vec</span>&lt;<span class="type">MemoryEntry</span>&gt;&gt;;
+    <span class="kw">async fn</span> <span class="fn">prune</span>(&amp;<span class="kw">self</span>, before: <span class="type">chrono</span>::<span class="type">DateTime</span>&lt;<span class="type">Utc</span>&gt;) -&gt; <span class="type">MemoryResult</span>&lt;<span class="num">usize</span>&gt;;
+}
+
+<span class="cmt">/// Routes memory operations across tiers.</span>
+#[async_trait]
+<span class="kw">pub trait</span> <span class="type">MemoryRouter</span>: <span class="type">Send</span> + <span class="type">Sync</span> {
+    <span class="kw">async fn</span> <span class="fn">store</span>(&amp;<span class="kw">self</span>, entry: <span class="type">MemoryEntry</span>) -&gt; <span class="type">MemoryResult</span>&lt;()&gt;;
+    <span class="kw">async fn</span> <span class="fn">query</span>(&amp;<span class="kw">self</span>, filter: &amp;<span class="type">QueryFilter</span>) -&gt; <span class="type">MemoryResult</span>&lt;<span class="type">Vec</span>&lt;<span class="type">MemoryEntry</span>&gt;&gt;;
+    <span class="kw">async fn</span> <span class="fn">consolidate</span>(&amp;<span class="kw">self</span>, agent: &amp;<span class="type">str</span>) -&gt; <span class="type">MemoryResult</span>&lt;<span class="type">ConsolidationResult</span>&gt;;
+}</div>
+
+          <p>The feature implementation in <span class="inline-code">features/memory/sqlite.rs</span> would hold a connection pool and a <span class="inline-code">Vec&lt;Arc&lt;dyn StorageTier&gt;&gt;</span> for the tier chain. The consolidation method iterates tiers from ephemeral to long-term, promoting entries that exceed their tier's relevance threshold.</p>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- INPUT -->
+    <div class="input-area">
+      <div class="input-box">
+        <span>Type a message...</span>
+        <span>Ctrl+Enter</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const combos = {
+  current: {
+    heading: "'Press Start 2P', cursive",
+    body: "'Silkscreen', sans-serif",
+    mono: "monospace",
+    labelH: "Press Start 2P",
+    labelB: "Silkscreen",
+    labelM: "monospace"
+  },
+  pixelify: {
+    heading: "'Press Start 2P', cursive",
+    body: "'Pixelify Sans', sans-serif",
+    mono: "'JetBrains Mono', monospace",
+    labelH: "Press Start 2P",
+    labelB: "Pixelify Sans",
+    labelM: "JetBrains Mono"
+  },
+  vt323: {
+    heading: "'Press Start 2P', cursive",
+    body: "'VT323', monospace",
+    mono: "'VT323', monospace",
+    labelH: "Press Start 2P",
+    labelB: "VT323",
+    labelM: "VT323"
+  },
+  "all-pixelify": {
+    heading: "'Pixelify Sans', sans-serif",
+    body: "'Pixelify Sans', sans-serif",
+    mono: "'JetBrains Mono', monospace",
+    labelH: "Pixelify Sans",
+    labelB: "Pixelify Sans",
+    labelM: "JetBrains Mono"
+  },
+  mixed: {
+    heading: "'Pixelify Sans', sans-serif",
+    body: "'Silkscreen', sans-serif",
+    mono: "'JetBrains Mono', monospace",
+    labelH: "Pixelify Sans",
+    labelB: "Silkscreen",
+    labelM: "JetBrains Mono"
+  }
+};
+
+const root = document.documentElement;
+const labels = document.querySelectorAll('.font-switcher label');
+const infoH = document.getElementById('infoH');
+const infoB = document.getElementById('infoB');
+const infoM = document.getElementById('infoM');
+
+document.querySelectorAll('input[name="font"]').forEach(radio => {
+  radio.addEventListener('change', () => {
+    const combo = combos[radio.value];
+    root.style.setProperty('--font-heading', combo.heading);
+    root.style.setProperty('--font-body', combo.body);
+    root.style.setProperty('--font-mono', combo.mono);
+    infoH.textContent = combo.labelH;
+    infoB.textContent = combo.labelB;
+    infoM.textContent = combo.labelM;
+
+    labels.forEach(l => l.classList.remove('active'));
+    radio.closest('label').classList.add('active');
+  });
+});
+
+// Font size slider
+const sizeSlider = document.getElementById('fontSizeSlider');
+const sizeLabel = document.getElementById('fontSizeLabel');
+sizeSlider.addEventListener('input', () => {
+  const val = parseFloat(sizeSlider.value);
+  const scale = val / 13;
+  root.style.setProperty('--font-scale', scale);
+  sizeLabel.textContent = val + 'px';
+});
+
+// Chat font switcher
+const chatFonts = {
+  inherit: { font: 'var(--font-body)', label: 'inherited' },
+  jetbrains: { font: "'JetBrains Mono', monospace", label: 'JetBrains Mono' },
+  ibm: { font: "'IBM Plex Mono', monospace", label: 'IBM Plex Mono' },
+  inter: { font: "'Inter', sans-serif", label: 'Inter' },
+  space: { font: "'Space Mono', monospace", label: 'Space Mono' },
+  fira: { font: "'Fira Code', monospace", label: 'Fira Code' },
+  source: { font: "'Source Code Pro', monospace", label: 'Source Code Pro' },
+};
+
+const chatLabels = document.querySelectorAll('input[name="chatfont"]');
+const infoChatFont = document.getElementById('infoChatFont');
+
+chatLabels.forEach(radio => {
+  radio.addEventListener('change', () => {
+    const choice = chatFonts[radio.value];
+    root.style.setProperty('--font-chat', choice.font);
+    infoChatFont.textContent = choice.label;
+
+    // Update active class on chat font labels only
+    radio.closest('.font-switcher').querySelectorAll('label').forEach(l => l.classList.remove('active'));
+    radio.closest('label').classList.add('active');
+  });
+});
+</script>
+</body>
+</html>

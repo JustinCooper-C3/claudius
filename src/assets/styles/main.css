@@ -1,0 +1,84 @@
+:root {
+  /* Structural layout — not thematic, not from the theme engine */
+  --content-max-width: 900px;
+  --header-height: 48px;
+  --session-bar-height: 32px;
+  --input-min-height: 80px;
+  --input-max-height: 200px;
+  --sidebar-width: 280px;
+  --sidebar-min-width: 200px;
+  --sidebar-max-width: 500px;
+  --tree-indent: 12px;
+}
+
+/* Shared small-button style for tree action buttons */
+.tree-action-btn {
+  background: none;
+  border: 1px solid var(--stroke);
+  color: var(--text-muted);
+  font-size: 10px;
+  padding: 0.2rem 0.5rem;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+.tree-action-btn:hover {
+  color: var(--text-default);
+  border-color: var(--text-muted);
+}
+.tree-action-btn:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: var(--base);
+  color: var(--text-default);
+}
+
+#app {
+  height: 100%;
+}
+
+/* ── Global scrollbar styling ── */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--stroke) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--stroke);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}

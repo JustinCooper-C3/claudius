@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claudius - Workspace Tabs Playground</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+*:focus:not(:focus-visible) { outline: none; }
+
+:root {
+  --primary: hsl(30, 26%, 44%);
+  --primary-hover: hsl(30, 26%, 52%);
+  --accent: hsl(28, 53%, 54%);
+  --accent-hover: hsl(28, 53%, 62%);
+  --base: hsl(25, 20%, 4%);
+  --surface: hsl(24, 16%, 8%);
+  --surface-hover: hsl(24, 16%, 12%);
+  --sunken: hsl(25, 20%, 2%);
+  --elevated: hsl(22, 14%, 11%);
+  --stroke: hsl(30, 10%, 20%);
+  --text-default: rgba(255, 248, 240, 0.87);
+  --text-secondary: rgba(255, 248, 240, 0.62);
+  --text-muted: rgba(255, 248, 240, 0.42);
+  --text-inverse: #0C0A08;
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
+  --success: hsl(145, 55%, 42%);
+  --danger: hsl(0, 65%, 50%);
+  --status-error: var(--danger);
+  --status-running: var(--accent);
+  --status-done: var(--success);
+  --font-heading: 'Press Start 2P', cursive;
+  --font-body: 'Silkscreen', sans-serif;
+  --font-mono: monospace;
+  --transition-fast: 150ms ease;
+  --rail-width: 48px;
+}
+
+html, body {
+  height: 100%;
+  font-family: var(--font-body);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+  background: var(--base);
+  color: var(--text-default);
+  overflow: hidden;
+}
+
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--stroke); }
+
+.app { height: 100vh; display: flex; }
+
+/* ========== RAIL ========== */
+.rail {
+  width: var(--rail-width);
+  background: var(--sunken);
+  border-right: 1px solid var(--stroke);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.rail-badge {
+  width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-heading); font-size: 8px;
+  color: var(--text-secondary); background: var(--surface);
+  border: none; cursor: pointer; position: relative;
+  transition: background var(--transition-fast); user-select: none;
+}
+.rail-badge:hover { background: var(--surface-hover); color: var(--text-default); }
+.rail-badge.active { background: var(--primary); color: var(--text-inverse); }
+.rail-badge.active::before {
+  content: ''; position: absolute; left: -6px; top: 6px; bottom: 6px;
+  width: 3px; background: var(--accent);
+}
+.rail-divider { width: 24px; height: 1px; background: var(--stroke); margin: 4px 0; }
+
+.badge-status {
+  position: absolute; bottom: -1px; right: -1px;
+  z-index: 10; pointer-events: none;
+}
+.badge-status-dot { width: 8px; height: 8px; border: 1.5px solid var(--sunken); }
+.badge-status-dot.running { background: var(--status-running); animation: pulse 2s ease-in-out infinite; }
+.badge-status-dot.done { background: var(--status-done); }
+.badge-status-dot.error { background: var(--status-error); }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+/* Tooltip */
+.rail-tooltip {
+  position: fixed; transform: translateY(-50%);
+  background: var(--elevated); border: 1px solid var(--stroke);
+  color: var(--text-default); font-family: var(--font-body); font-size: 12px;
+  padding: 4px 10px; white-space: nowrap; z-index: 10000;
+  box-shadow: var(--shadow-md); pointer-events: none;
+}
+
+/* ========== CONTENT PANEL (sidebar) ========== */
+.content-panel {
+  width: 240px; background: var(--surface);
+  border-right: 1px solid var(--stroke);
+  display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden;
+}
+
+.content-header {
+  padding: 10px 12px; border-bottom: 1px solid var(--stroke);
+  display: flex; align-items: center; gap: 8px; min-height: 40px;
+}
+.content-header h2 {
+  font-family: var(--font-heading); font-size: 8px;
+  color: var(--text-default); letter-spacing: 0.5px;
+  flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.content-header .count { font-size: 11px; color: var(--text-muted); }
+
+.content-body { flex: 1; overflow-y: auto; padding: 4px 0; }
+
+/* ========== CODEBASE ROWS ========== */
+.codebase-group { margin-bottom: 2px; }
+
+.codebase-header {
+  display: flex; align-items: center; padding: 6px 12px; gap: 6px;
+  cursor: pointer; transition: background var(--transition-fast); user-select: none;
+}
+.codebase-header:hover { background: var(--surface-hover); }
+
+.codebase-chevron {
+  width: 12px; font-size: 9px; color: var(--text-muted);
+  transition: transform var(--transition-fast); flex-shrink: 0; text-align: center;
+}
+.codebase-chevron.expanded { transform: rotate(90deg); }
+
+.codebase-name {
+  font-size: 12px; color: var(--text-default); flex: 1;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.codebase-badges { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.codebase-count { font-size: 10px; color: var(--text-muted); font-family: var(--font-mono); }
+
+.status-dot { width: 6px; height: 6px; flex-shrink: 0; }
+.status-dot.running { background: var(--status-running); animation: pulse 2s ease-in-out infinite; }
+.status-dot.done { background: var(--status-done); }
+.status-dot.error { background: var(--status-error); }
+
+/* ========== SECTION HEADERS (inside codebase) ========== */
+.section-header {
+  padding: 6px 12px 3px 30px;
+  font-family: var(--font-heading); font-size: 6px;
+  color: var(--text-muted); letter-spacing: 0.5px; text-transform: uppercase;
+  display: flex; align-items: center; gap: 6px;
+}
+.section-count { font-family: var(--font-mono); font-size: 8px; color: var(--text-muted); }
+
+/* ========== SESSION ROWS ========== */
+.session-row {
+  display: flex; align-items: flex-start; padding: 4px 12px 4px 38px;
+  gap: 7px; cursor: pointer; transition: background var(--transition-fast);
+  position: relative;
+}
+.session-row:hover { background: var(--surface-hover); }
+.session-row.selected { background: var(--elevated); }
+.session-row.selected::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+  width: 2px; background: var(--accent);
+}
+.session-row.open-in-tab::after {
+  content: ''; position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  width: 4px; height: 4px; background: var(--primary); opacity: 0.6;
+}
+
+.session-status-col { width: 6px; padding-top: 4px; flex-shrink: 0; }
+
+.session-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+
+.session-title {
+  font-size: 11px; color: var(--text-default);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.session-attrs { display: flex; align-items: center; gap: 6px; }
+
+.session-config {
+  font-size: 9px; color: var(--accent); font-family: var(--font-mono);
+  background: hsl(28, 53%, 8%); padding: 0 4px; line-height: 1.5;
+}
+
+.session-age { font-size: 10px; color: var(--text-muted); }
+
+/* ========== WORKSPACE (main area) ========== */
+.workspace {
+  flex: 1; display: flex; flex-direction: column;
+  background: var(--base); min-width: 0;
+}
+
+/* ========== TAB BAR ========== */
+.tab-bar {
+  display: flex; align-items: stretch;
+  background: var(--sunken);
+  border-bottom: 1px solid var(--stroke);
+  min-height: 38px; max-height: 38px;
+  overflow-x: auto; overflow-y: hidden;
+  flex-shrink: 0;
+}
+.tab-bar::-webkit-scrollbar { height: 2px; }
+.tab-bar::-webkit-scrollbar-thumb { background: var(--stroke); }
+
+.tab {
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 14px; min-width: 160px; max-width: 240px;
+  border-right: 1px solid var(--stroke);
+  cursor: pointer; user-select: none;
+  transition: background var(--transition-fast);
+  position: relative; flex-shrink: 0;
+}
+.tab:hover { background: var(--surface-hover); }
+.tab.active {
+  background: var(--base);
+  border-bottom: 2px solid var(--accent);
+}
+.tab.active .tab-title { color: var(--text-default); }
+
+.tab-status {
+  width: 6px; height: 6px; flex-shrink: 0;
+}
+.tab-status.running { background: var(--status-running); animation: pulse 2s ease-in-out infinite; }
+.tab-status.done { background: var(--status-done); }
+.tab-status.error { background: var(--status-error); }
+.tab-status.idle { background: transparent; }
+
+.tab-content { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+
+.tab-title {
+  font-size: 11px; color: var(--text-secondary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  line-height: 1.2;
+}
+
+.tab-meta {
+  display: flex; align-items: center; gap: 5px;
+  line-height: 1;
+}
+
+.tab-codebase {
+  font-size: 9px; color: var(--text-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.tab-lens {
+  font-size: 8px; color: var(--accent); font-family: var(--font-mono);
+  background: hsl(28, 53%, 8%); padding: 0 3px; line-height: 1.4;
+  flex-shrink: 0;
+}
+
+.tab-close {
+  width: 16px; height: 16px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; color: var(--text-muted);
+  background: none; border: none; cursor: pointer;
+  opacity: 0; transition: opacity var(--transition-fast);
+}
+.tab:hover .tab-close,
+.tab.active .tab-close { opacity: 1; }
+.tab-close:hover { color: var(--text-default); background: var(--surface-hover); }
+
+/* Tab overflow indicator */
+.tab-bar-overflow {
+  display: flex; align-items: center; justify-content: center;
+  width: 32px; flex-shrink: 0;
+  background: var(--sunken); border-left: 1px solid var(--stroke);
+  cursor: pointer; color: var(--text-muted); font-size: 11px;
+}
+.tab-bar-overflow:hover { color: var(--text-default); background: var(--surface-hover); }
+
+/* Drag feedback */
+.tab.dragging { opacity: 0.4; }
+.tab.drag-over-left { box-shadow: inset 3px 0 0 var(--accent); }
+.tab.drag-over-right { box-shadow: inset -3px 0 0 var(--accent); }
+
+/* ========== CHAT AREA ========== */
+.chat-area {
+  flex: 1; display: flex; flex-direction: column;
+  overflow: hidden;
+}
+
+.chat-thread {
+  flex: 1; overflow-y: auto; padding: 16px 20px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+
+.chat-msg {
+  max-width: 90%;
+}
+.chat-msg.user { align-self: flex-end; }
+.chat-msg.assistant { align-self: flex-start; }
+
+.chat-msg-label {
+  font-family: var(--font-heading); font-size: 7px;
+  color: var(--text-muted); margin-bottom: 4px;
+  letter-spacing: 0.5px;
+}
+.chat-msg.user .chat-msg-label { text-align: right; }
+
+.chat-msg-body {
+  font-size: 12px; line-height: 1.6;
+  color: var(--text-default); padding: 8px 12px;
+}
+.chat-msg.user .chat-msg-body {
+  background: hsl(28, 20%, 10%); border: 1px solid var(--stroke);
+  color: var(--text-secondary);
+}
+.chat-msg.assistant .chat-msg-body {
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+}
+
+.chat-msg-body code {
+  font-family: var(--font-mono); font-size: 11px;
+  background: var(--sunken); padding: 1px 4px;
+  color: var(--accent);
+}
+
+.chat-msg-body .code-block {
+  display: block; margin: 8px 0 4px 0; padding: 8px 10px;
+  background: var(--sunken); border: 1px solid var(--stroke);
+  font-family: var(--font-mono); font-size: 10px;
+  color: var(--text-secondary); white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+/* Streaming cursor */
+.streaming-cursor {
+  display: inline-block; width: 6px; height: 12px;
+  background: var(--accent); animation: blink 1s step-end infinite;
+  margin-left: 2px; vertical-align: text-bottom;
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ========== INPUT AREA ========== */
+.input-area {
+  border-top: 1px solid var(--stroke);
+  padding: 10px 16px; display: flex; gap: 10px;
+  align-items: flex-end; background: var(--surface);
+}
+
+.input-field {
+  flex: 1; min-height: 36px; max-height: 120px;
+  resize: none; overflow-y: auto;
+  background: var(--sunken); border: 1px solid var(--stroke);
+  color: var(--text-default); font-family: var(--font-mono);
+  font-size: 12px; padding: 8px 12px; line-height: 1.4;
+  outline: none;
+}
+.input-field:focus { border-color: var(--primary); }
+.input-field::placeholder { color: var(--text-muted); }
+
+.input-send {
+  height: 36px; padding: 0 16px;
+  background: var(--primary); border: none;
+  color: var(--text-inverse); font-family: var(--font-heading);
+  font-size: 7px; cursor: pointer; letter-spacing: 0.5px;
+  transition: background var(--transition-fast);
+}
+.input-send:hover { background: var(--primary-hover); }
+
+.input-hint {
+  font-size: 9px; color: var(--text-muted); font-family: var(--font-mono);
+  padding: 4px 0 0 0;
+}
+
+/* ========== EMPTY WORKSPACE ========== */
+.workspace-empty {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 12px;
+}
+.workspace-empty .icon { font-size: 28px; opacity: 0.2; }
+.workspace-empty h3 {
+  font-family: var(--font-heading); font-size: 9px;
+  color: var(--text-secondary); letter-spacing: 0.5px;
+}
+.workspace-empty p {
+  font-size: 11px; color: var(--text-muted); text-align: center;
+  max-width: 300px; line-height: 1.5;
+}
+.workspace-empty .shortcuts {
+  margin-top: 8px; display: flex; flex-direction: column; gap: 4px;
+  font-family: var(--font-mono); font-size: 10px; color: var(--text-muted);
+}
+.workspace-empty kbd {
+  display: inline-block; padding: 1px 5px;
+  background: var(--surface); border: 1px solid var(--stroke);
+  font-family: var(--font-mono); font-size: 9px; color: var(--text-secondary);
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="rail" id="rail"></div>
+  <div class="content-panel">
+    <div class="content-header" id="contentHeader"></div>
+    <div class="content-body" id="contentBody"></div>
+  </div>
+  <div class="workspace" id="workspace"></div>
+</div>
+<div id="railTooltip" class="rail-tooltip" style="display:none"></div>
+
+<script>
+// ========================================================================
+// DATA
+// ========================================================================
+
+const contexts = [
+  { id: 'ctx-claudius',  name: 'Claudius',     letters: 'CL' },
+  { id: 'ctx-app',    name: 'example-app',  letters: 'AP' },
+  { id: 'ctx-prose',     name: 'sibling-project', letters: 'PR' },
+];
+
+const codebases = [
+  { id: 'cb-claudius',     ctxId: 'ctx-claudius', name: 'claudius',        path: 'C:/Development/claudius' },
+  { id: 'cb-dev-prompts',  ctxId: 'ctx-claudius', name: 'dev-prompts',     path: 'C:/Development/dev-prompts' },
+  { id: 'cb-app-api',   ctxId: 'ctx-app',   name: 'api',             path: 'C:/Development/example-app/api' },
+  { id: 'cb-app-ui',    ctxId: 'ctx-app',   name: 'ui',              path: 'C:/Development/example-app/ui' },
+  { id: 'cb-prose-main',   ctxId: 'ctx-prose',    name: 'web-portal',      path: 'D:/projects/sibling-project' },
+  { id: 'cb-prose-cc',     ctxId: 'ctx-prose',    name: 'api-service',     path: 'D:/projects/sibling-project/engineering/cc' },
+];
+
+const sessions = [
+  // Claudius - claudius
+  { id: 's1',  cbId: 'cb-claudius',     title: 'Sidebar V2 layer 1 content panel', cfg: null,           age: '20m',  state: 'running' },
+  { id: 's2',  cbId: 'cb-claudius',     title: 'Context badge customization',      cfg: null,           age: '1h',   state: 'running' },
+  { id: 's3',  cbId: 'cb-claudius',     title: 'Fix provider audit issues',        cfg: null,           age: '5h',   state: 'idle' },
+  { id: 's5',  cbId: 'cb-claudius',     title: 'Memory architecture R&D',          cfg: 'experimental', age: '3h',   state: 'done' },
+  { id: 's6',  cbId: 'cb-claudius',     title: 'Terminal UI overhaul',             cfg: null,           age: '2d',   state: 'idle' },
+  // Claudius - dev-prompts
+  { id: 's7',  cbId: 'cb-dev-prompts',  title: 'Spec template improvements',       cfg: null,           age: '2d',   state: 'idle' },
+  // example-app
+  { id: 's10', cbId: 'cb-app-api',   title: 'Auth middleware refactor',          cfg: null,           age: '15m',  state: 'running' },
+  { id: 's11', cbId: 'cb-app-api',   title: 'Rate limiter middleware',           cfg: null,           age: '4h',   state: 'idle' },
+  { id: 's12', cbId: 'cb-app-ui',    title: 'Login component redesign',         cfg: 'ui-guy',       age: '1h',   state: 'done' },
+  { id: 's13', cbId: 'cb-app-ui',    title: 'Dark mode token migration',        cfg: 'ui-guy',       age: '2d',   state: 'idle' },
+  // sibling-project
+  { id: 's20', cbId: 'cb-prose-cc',     title: 'Agent memory consolidation',       cfg: 'agent-a',      age: '1h',   state: 'running' },
+  { id: 's21', cbId: 'cb-prose-cc',     title: 'Persona tuning',                   cfg: 'agent-b',      age: '2h',   state: 'done' },
+  { id: 's22', cbId: 'cb-prose-main',   title: 'Chapter 14 revision',              cfg: null,           age: '6h',   state: 'idle' },
+];
+
+// Mock chat content per session
+const chatContent = {
+  's1': [
+    { role: 'user', text: 'fix the sidebar layout -- the content panel needs collapsible codebase groups with active/recent sections' },
+    { role: 'assistant', text: 'I\'ll update the <code>SidebarContentPanel.vue</code> component to add collapsible codebase groups. Each group will have:\n\n1. A codebase header with chevron, status dot, name, and session count\n2. An ACTIVE sub-section for running/done sessions\n3. A RECENT sub-section for idle sessions\n\nLet me start with the template structure...\n\n<span class="code-block">// ContentPanel.vue\nconst expandedCodebases = ref(new Set())\nconst toggleCodebase = (id) => {\n  if (expandedCodebases.value.has(id))\n    expandedCodebases.value.delete(id)\n  else\n    expandedCodebases.value.add(id)\n}</span>\n\nI\'ve implemented the collapsible groups. The active section shows running and done sessions, while recent shows idle ones. Status dots propagate up from sessions to the codebase header.' },
+    { role: 'user', text: 'looks good, now add the drag support for moving codebases between contexts' },
+    { role: 'assistant', text: 'Adding drag-and-drop support with HTML5 DnD API. The codebase header gets <code>draggable="true"</code> and the rail badges become drop targets.<span class="streaming-cursor"></span>' },
+  ],
+  's2': [
+    { role: 'user', text: 'I want to customize context badges -- let users pick colors and 2-letter abbreviations' },
+    { role: 'assistant', text: 'I\'ll add a badge customization dialog. Right-clicking a rail badge will open a small popover with:\n\n- A text input for the 2-letter abbreviation\n- A color picker (preset palette matching Ink-Pixel Dark)\n- Save/cancel buttons\n\nThe customization will persist in the browser store.' },
+    { role: 'user', text: 'add a preset palette -- 8 colors that work with the dark theme' },
+    { role: 'assistant', text: 'Here\'s the palette I\'d recommend:\n\n<span class="code-block">const badgeColors = [\n  \'hsl(30, 26%, 44%)\',   // warm brown (default)\n  \'hsl(210, 50%, 45%)\',  // steel blue\n  \'hsl(145, 55%, 42%)\',  // forest green\n  \'hsl(280, 40%, 50%)\',  // muted purple\n  \'hsl(0, 55%, 48%)\',    // brick red\n  \'hsl(45, 60%, 50%)\',   // amber gold\n  \'hsl(180, 40%, 40%)\',  // teal\n  \'hsl(330, 45%, 48%)\',  // dusty rose\n]</span>\n\nAll tested against the <code>--sunken</code> background for contrast.' },
+  ],
+  's5': [
+    { role: 'user', text: 'research memory architectures for multi-agent systems -- what patterns exist?' },
+    { role: 'assistant', text: 'Based on my analysis of a sibling project and current literature, here are the key memory architecture patterns:\n\n**1. Tiered Memory (sibling-project pattern)**\n- Working memory: current conversation context\n- Episodic memory: past conversation summaries\n- Semantic memory: extracted facts and relationships\n- Procedural memory: learned tool-use patterns\n\n**2. Memory Router**\n- Queries fan out to relevant tiers\n- Results ranked by relevance + recency\n- Each tier has its own storage backend\n\n**3. Consolidation Loop**\n- Background process that compresses episodic -> semantic\n- Runs on idle, not on every message\n- Preserves key decisions and outcomes\n\nThe sibling project\'s approach is solid for Claudius. I\'d recommend adapting the tiered model with a MemoryRouter trait.' },
+  ],
+  's10': [
+    { role: 'user', text: 'refactor the auth middleware to support multiple auth strategies -- JWT, API key, and session cookie' },
+    { role: 'assistant', text: 'I\'ll create a strategy pattern for auth middleware. Each strategy implements an <code>AuthStrategy</code> trait:\n\n<span class="code-block">trait AuthStrategy {\n  async fn authenticate(&self, req: &Request)\n    -> Result&lt;AuthIdentity, AuthError&gt;;\n  fn scheme(&self) -> &str;\n}\n\nstruct JwtStrategy { /* ... */ }\nstruct ApiKeyStrategy { /* ... */ }\nstruct SessionCookieStrategy { /* ... */ }</span>\n\nThe middleware tries strategies in order based on the request headers. First match wins.<span class="streaming-cursor"></span>' },
+  ],
+  's12': [
+    { role: 'user', text: 'redesign the login component to match the new design system' },
+    { role: 'assistant', text: 'Done. The login component now uses the shared form primitives from the design system:\n\n- Input fields use <code>BaseInput</code> with proper focus states\n- Submit button uses <code>BaseButton variant="primary"</code>\n- Error messages use the <code>FormError</code> component\n- Layout follows the 8px grid\n\nAll form states tested: empty, filled, error, loading, success.' },
+  ],
+  's20': [
+    { role: 'user', text: 'the agent memory consolidation is too aggressive -- it\'s losing important context from conversations older than 24h' },
+    { role: 'assistant', text: 'Found the issue. The consolidation loop uses a hard 24h cutoff for episodic-to-semantic compression. But some conversations contain critical decisions that should be preserved in full.\n\nFix: add a "pinned" flag to episodic memories. Pinned memories skip consolidation.\n\n<span class="code-block">// memory/consolidation.rs\nif memory.is_pinned || memory.has_decision_markers() {\n  continue; // skip consolidation\n}</span>\n\nI\'m also adding heuristic detection for decision markers -- messages containing "decided", "agreed", "locked in", etc.<span class="streaming-cursor"></span>' },
+  ],
+};
+
+// ========================================================================
+// STATE
+// ========================================================================
+
+let activeContext = 'ctx-claudius';
+let expandedCodebases = new Set(['cb-claudius']);
+let selectedSessionId = null;
+
+// Per-context open tabs: { ctxId -> [{ sessionId, order }] }
+const contextTabs = {
+  'ctx-claudius': [
+    { sessionId: 's1' },
+    { sessionId: 's2' },
+    { sessionId: 's5' },
+  ],
+  'ctx-app': [
+    { sessionId: 's10' },
+    { sessionId: 's12' },
+  ],
+  'ctx-prose': [
+    { sessionId: 's20' },
+  ],
+};
+
+// Per-context active tab
+const contextActiveTab = {
+  'ctx-claudius': 's1',
+  'ctx-app': 's10',
+  'ctx-prose': 's20',
+};
+
+const $ = s => document.querySelector(s);
+const tooltipEl = $('#railTooltip');
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function getContextCodebases(ctxId) { return codebases.filter(c => c.ctxId === ctxId); }
+function getCodebaseSessions(cbId) { return sessions.filter(s => s.cbId === cbId); }
+function getActiveSessions(cbId) { return getCodebaseSessions(cbId).filter(s => s.state !== 'idle'); }
+function getRecentSessions(cbId) { return getCodebaseSessions(cbId).filter(s => s.state === 'idle'); }
+function getSession(id) { return sessions.find(s => s.id === id); }
+function getCodebase(id) { return codebases.find(c => c.id === id); }
+
+function getCodebaseStatus(cbId) {
+  const ss = getCodebaseSessions(cbId);
+  let err = 0, run = 0, done = 0;
+  for (const s of ss) { if (s.state === 'error') err++; else if (s.state === 'running') run++; else if (s.state === 'done') done++; }
+  if (err > 0) return 'error';
+  if (run > 0) return 'running';
+  if (done > 0) return 'done';
+  return 'idle';
+}
+
+function getContextStatus(ctxId) {
+  const cbs = getContextCodebases(ctxId);
+  let err = 0, run = 0, done = 0;
+  for (const cb of cbs) {
+    const st = getCodebaseStatus(cb.id);
+    if (st === 'error') err++; else if (st === 'running') run++; else if (st === 'done') done++;
+  }
+  if (err > 0) return 'error';
+  if (run > 0) return 'running';
+  if (done > 0) return 'done';
+  return 'idle';
+}
+
+function getCurrentTabs() { return contextTabs[activeContext] || []; }
+function getCurrentActiveTab() { return contextActiveTab[activeContext] || null; }
+function setCurrentActiveTab(id) { contextActiveTab[activeContext] = id; }
+
+function isSessionOpenInTab(sessionId) {
+  const tabs = getCurrentTabs();
+  return tabs.some(t => t.sessionId === sessionId);
+}
+
+function openSessionTab(sessionId) {
+  if (!contextTabs[activeContext]) contextTabs[activeContext] = [];
+  const tabs = contextTabs[activeContext];
+  if (!tabs.find(t => t.sessionId === sessionId)) {
+    tabs.push({ sessionId });
+  }
+  setCurrentActiveTab(sessionId);
+  selectedSessionId = sessionId;
+}
+
+function closeTab(sessionId) {
+  if (!contextTabs[activeContext]) return;
+  const tabs = contextTabs[activeContext];
+  const idx = tabs.findIndex(t => t.sessionId === sessionId);
+  if (idx === -1) return;
+  tabs.splice(idx, 1);
+
+  // If we closed the active tab, switch to neighbor
+  if (getCurrentActiveTab() === sessionId) {
+    if (tabs.length > 0) {
+      const newIdx = Math.min(idx, tabs.length - 1);
+      setCurrentActiveTab(tabs[newIdx].sessionId);
+      selectedSessionId = tabs[newIdx].sessionId;
+    } else {
+      setCurrentActiveTab(null);
+      selectedSessionId = null;
+    }
+  }
+}
+
+// ========================================================================
+// TOOLTIP
+// ========================================================================
+
+function showTooltip(el, text) {
+  const rect = el.getBoundingClientRect();
+  tooltipEl.style.top = (rect.top + rect.height / 2) + 'px';
+  tooltipEl.style.left = (rect.right + 10) + 'px';
+  tooltipEl.textContent = text;
+  tooltipEl.style.display = '';
+}
+function hideTooltip() { tooltipEl.style.display = 'none'; }
+
+// ========================================================================
+// RAIL
+// ========================================================================
+
+function renderRail() {
+  const rail = $('#rail');
+  rail.innerHTML = '';
+  for (const ctx of contexts) {
+    const btn = document.createElement('button');
+    btn.className = 'rail-badge' + (activeContext === ctx.id ? ' active' : '');
+    const status = getContextStatus(ctx.id);
+    let html = esc(ctx.letters);
+    if (status !== 'idle') {
+      html += `<span class="badge-status"><span class="badge-status-dot ${status}"></span></span>`;
+    }
+    btn.innerHTML = html;
+    btn.onclick = () => {
+      activeContext = ctx.id;
+      expandedCodebases.clear();
+      // Restore selected session from this context's active tab
+      selectedSessionId = getCurrentActiveTab();
+      renderAll();
+    };
+    btn.onmouseenter = () => showTooltip(btn, ctx.name);
+    btn.onmouseleave = hideTooltip;
+    rail.appendChild(btn);
+  }
+  const div = document.createElement('div'); div.className = 'rail-divider'; rail.appendChild(div);
+  const addBtn = document.createElement('button');
+  addBtn.className = 'rail-badge';
+  addBtn.textContent = '+';
+  addBtn.style.border = '1px dashed var(--stroke)'; addBtn.style.background = 'transparent'; addBtn.style.color = 'var(--text-muted)';
+  addBtn.onmouseenter = () => showTooltip(addBtn, 'New context');
+  addBtn.onmouseleave = hideTooltip;
+  rail.appendChild(addBtn);
+}
+
+// ========================================================================
+// CONTENT PANEL (sidebar)
+// ========================================================================
+
+function renderContent() {
+  const header = $('#contentHeader');
+  const body = $('#contentBody');
+
+  const ctx = contexts.find(c => c.id === activeContext);
+  const ctxCodebases = getContextCodebases(activeContext);
+
+  header.innerHTML = `<h2>${esc(ctx.name)}</h2><span class="count">${ctxCodebases.length} codebases</span>`;
+  body.innerHTML = '';
+
+  if (ctxCodebases.length === 0) {
+    body.innerHTML = '<div style="padding:16px;color:var(--text-muted);text-align:center;font-size:11px">No codebases in this context</div>';
+    return;
+  }
+
+  for (const cb of ctxCodebases) {
+    body.appendChild(buildCodebaseGroup(cb));
+  }
+}
+
+function buildCodebaseGroup(cb) {
+  const group = document.createElement('div');
+  group.className = 'codebase-group';
+
+  const isExpanded = expandedCodebases.has(cb.id);
+  const allSessions = getCodebaseSessions(cb.id);
+  const activeSessions = getActiveSessions(cb.id);
+  const recentSessions = getRecentSessions(cb.id);
+  const status = getCodebaseStatus(cb.id);
+
+  const header = document.createElement('div');
+  header.className = 'codebase-header';
+  header.title = cb.path;
+
+  let html = `<span class="codebase-chevron ${isExpanded ? 'expanded' : ''}">&#9654;</span>`;
+  if (status !== 'idle') html += `<span class="status-dot ${status}"></span>`;
+  html += `<span class="codebase-name">${esc(cb.name)}</span>`;
+  html += `<span class="codebase-badges"><span class="codebase-count">${allSessions.length}</span></span>`;
+
+  header.innerHTML = html;
+  header.onclick = () => {
+    if (expandedCodebases.has(cb.id)) expandedCodebases.delete(cb.id);
+    else expandedCodebases.add(cb.id);
+    renderContent();
+  };
+  group.appendChild(header);
+
+  if (isExpanded) {
+    if (activeSessions.length > 0) {
+      const secHeader = document.createElement('div');
+      secHeader.className = 'section-header';
+      secHeader.innerHTML = `ACTIVE <span class="section-count">${activeSessions.length}</span>`;
+      group.appendChild(secHeader);
+      for (const s of activeSessions) group.appendChild(buildSessionRow(s));
+    }
+    if (recentSessions.length > 0) {
+      const secHeader = document.createElement('div');
+      secHeader.className = 'section-header';
+      secHeader.innerHTML = 'RECENT';
+      group.appendChild(secHeader);
+      for (const s of recentSessions) group.appendChild(buildSessionRow(s));
+    }
+  }
+
+  return group;
+}
+
+function buildSessionRow(s) {
+  const row = document.createElement('div');
+  const isActive = selectedSessionId === s.id;
+  const isOpen = isSessionOpenInTab(s.id);
+  row.className = 'session-row' + (isActive ? ' selected' : '') + (isOpen ? ' open-in-tab' : '');
+
+  let html = '<div class="session-status-col">';
+  if (s.state !== 'idle') html += `<span class="status-dot ${s.state}"></span>`;
+  html += '</div>';
+
+  html += '<div class="session-info">';
+  html += `<span class="session-title">${esc(s.title)}</span>`;
+  html += '<div class="session-attrs">';
+  if (s.cfg) html += `<span class="session-config">${esc(s.cfg)}</span>`;
+  html += `<span class="session-age">${s.age}</span>`;
+  html += '</div></div>';
+
+  row.innerHTML = html;
+  row.onclick = (e) => {
+    e.stopPropagation();
+    openSessionTab(s.id);
+    renderAll();
+  };
+  return row;
+}
+
+// ========================================================================
+// WORKSPACE (tabs + chat)
+// ========================================================================
+
+let dragSourceIdx = null;
+
+function renderWorkspace() {
+  const ws = $('#workspace');
+  const tabs = getCurrentTabs();
+  const activeTabId = getCurrentActiveTab();
+
+  if (tabs.length === 0) {
+    ws.innerHTML = `
+      <div class="workspace-empty">
+        <div class="icon">&#9109;</div>
+        <h3>No open sessions</h3>
+        <p>Click a session in the sidebar to open it as a tab, or start a new one.</p>
+        <div class="shortcuts">
+          <span><kbd>Ctrl</kbd>+<kbd>N</kbd> New session</span>
+          <span><kbd>Ctrl</kbd>+<kbd>P</kbd> Command palette</span>
+          <span><kbd>Ctrl</kbd>+<kbd>B</kbd> Toggle sidebar</span>
+        </div>
+      </div>`;
+    return;
+  }
+
+  // Build tab bar
+  let tabBarHtml = '<div class="tab-bar" id="tabBar">';
+  for (let i = 0; i < tabs.length; i++) {
+    const t = tabs[i];
+    const s = getSession(t.sessionId);
+    const cb = getCodebase(s.cbId);
+    const isActive = t.sessionId === activeTabId;
+
+    tabBarHtml += `<div class="tab ${isActive ? 'active' : ''}" data-idx="${i}" data-sid="${t.sessionId}" draggable="true">`;
+    tabBarHtml += `<span class="tab-status ${s.state}"></span>`;
+    tabBarHtml += '<div class="tab-content">';
+    tabBarHtml += `<span class="tab-title">${esc(s.title)}</span>`;
+    tabBarHtml += '<div class="tab-meta">';
+    tabBarHtml += `<span class="tab-codebase">${esc(cb ? cb.name : '?')}</span>`;
+    if (s.cfg) tabBarHtml += `<span class="tab-lens">${esc(s.cfg)}</span>`;
+    tabBarHtml += '</div></div>';
+    tabBarHtml += `<button class="tab-close" data-close="${t.sessionId}" title="Close tab">&times;</button>`;
+    tabBarHtml += '</div>';
+  }
+  tabBarHtml += '</div>';
+
+  // Build chat area for active tab
+  let chatHtml = '';
+  const activeSession = getSession(activeTabId);
+  if (activeSession) {
+    const msgs = chatContent[activeSession.id] || [];
+    chatHtml = '<div class="chat-area">';
+    chatHtml += '<div class="chat-thread">';
+    if (msgs.length === 0) {
+      chatHtml += '<div style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:11px">No messages in this session yet</div>';
+    } else {
+      for (const m of msgs) {
+        chatHtml += `<div class="chat-msg ${m.role}">`;
+        chatHtml += `<div class="chat-msg-label">${m.role === 'user' ? 'YOU' : 'CLAUDE'}</div>`;
+        chatHtml += `<div class="chat-msg-body">${m.text}</div>`;
+        chatHtml += '</div>';
+      }
+    }
+    chatHtml += '</div>';
+
+    // Input area
+    chatHtml += '<div class="input-area">';
+    chatHtml += `<textarea class="input-field" placeholder="${activeSession.state === 'running' ? 'Session is running...' : 'Send a message to Claude...'}" rows="1"></textarea>`;
+    chatHtml += '<button class="input-send">SEND</button>';
+    chatHtml += '</div>';
+    chatHtml += '</div>';
+  }
+
+  ws.innerHTML = tabBarHtml + chatHtml;
+
+  // Wire up tab clicks
+  ws.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', (e) => {
+      if (e.target.closest('.tab-close')) return;
+      const sid = tab.dataset.sid;
+      setCurrentActiveTab(sid);
+      selectedSessionId = sid;
+      renderAll();
+    });
+
+    // Drag-and-drop for tab reordering
+    tab.addEventListener('dragstart', (e) => {
+      dragSourceIdx = parseInt(tab.dataset.idx);
+      tab.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', tab.dataset.idx);
+    });
+    tab.addEventListener('dragend', () => {
+      tab.classList.remove('dragging');
+      dragSourceIdx = null;
+      ws.querySelectorAll('.tab').forEach(t => {
+        t.classList.remove('drag-over-left', 'drag-over-right');
+      });
+    });
+    tab.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const targetIdx = parseInt(tab.dataset.idx);
+      if (dragSourceIdx === null || targetIdx === dragSourceIdx) return;
+      ws.querySelectorAll('.tab').forEach(t => {
+        t.classList.remove('drag-over-left', 'drag-over-right');
+      });
+      if (targetIdx < dragSourceIdx) {
+        tab.classList.add('drag-over-left');
+      } else {
+        tab.classList.add('drag-over-right');
+      }
+    });
+    tab.addEventListener('dragleave', () => {
+      tab.classList.remove('drag-over-left', 'drag-over-right');
+    });
+    tab.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const srcIdx = parseInt(e.dataTransfer.getData('text/plain'));
+      const tgtIdx = parseInt(tab.dataset.idx);
+      if (srcIdx === tgtIdx) return;
+      const tabs = getCurrentTabs();
+      const [moved] = tabs.splice(srcIdx, 1);
+      tabs.splice(tgtIdx, 0, moved);
+      renderAll();
+    });
+  });
+
+  // Wire up close buttons
+  ws.querySelectorAll('.tab-close').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeTab(btn.dataset.close);
+      renderAll();
+    });
+  });
+
+  // Auto-resize textarea
+  const textarea = ws.querySelector('.input-field');
+  if (textarea) {
+    textarea.addEventListener('input', () => {
+      textarea.style.height = 'auto';
+      textarea.style.height = Math.min(textarea.scrollHeight, 120) + 'px';
+    });
+  }
+
+  // Scroll chat to bottom
+  const thread = ws.querySelector('.chat-thread');
+  if (thread) thread.scrollTop = thread.scrollHeight;
+}
+
+// ========================================================================
+// KEYBOARD SHORTCUTS
+// ========================================================================
+
+document.addEventListener('keydown', (e) => {
+  // Ctrl+W: close active tab
+  if (e.ctrlKey && e.key === 'w') {
+    e.preventDefault();
+    const activeTabId = getCurrentActiveTab();
+    if (activeTabId) {
+      closeTab(activeTabId);
+      renderAll();
+    }
+  }
+  // Ctrl+1-9: switch to tab N
+  if (e.ctrlKey && e.key >= '1' && e.key <= '9') {
+    e.preventDefault();
+    const tabs = getCurrentTabs();
+    const idx = parseInt(e.key) - 1;
+    if (idx < tabs.length) {
+      setCurrentActiveTab(tabs[idx].sessionId);
+      selectedSessionId = tabs[idx].sessionId;
+      renderAll();
+    }
+  }
+  // Ctrl+Tab: cycle tabs
+  if (e.ctrlKey && e.key === 'Tab') {
+    e.preventDefault();
+    const tabs = getCurrentTabs();
+    if (tabs.length <= 1) return;
+    const activeTabId = getCurrentActiveTab();
+    const idx = tabs.findIndex(t => t.sessionId === activeTabId);
+    const nextIdx = e.shiftKey
+      ? (idx - 1 + tabs.length) % tabs.length
+      : (idx + 1) % tabs.length;
+    setCurrentActiveTab(tabs[nextIdx].sessionId);
+    selectedSessionId = tabs[nextIdx].sessionId;
+    renderAll();
+  }
+});
+
+// ========================================================================
+// RENDER ALL
+// ========================================================================
+
+function renderAll() {
+  renderRail();
+  renderContent();
+  renderWorkspace();
+}
+
+renderAll();
+</script>
+</body>
+</html>

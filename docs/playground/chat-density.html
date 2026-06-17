@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claudius — Chat Density B+ Playground</title>
+<style>
+/* ============================================================
+   DESIGN SYSTEM — Ink Pixel Theme (exact Claudius values)
+   ============================================================ */
+:root {
+  /* Surfaces */
+  --base: hsl(25, 20%, 4%);
+  --sunken: hsl(25, 20%, 2%);
+  --surface: hsl(24, 16%, 8%);
+  --surface-hover: hsl(24, 16%, 12%);
+  --elevated: hsl(22, 14%, 11%);
+  --stroke: hsl(30, 10%, 20%);
+  --overlay: rgba(0, 0, 0, 0.6);
+
+  /* Text */
+  --text-default: rgba(255, 248, 240, 0.87);
+  --text-secondary: rgba(255, 248, 240, 0.62);
+  --text-muted: rgba(255, 248, 240, 0.42);
+
+  /* Brand */
+  --primary: hsl(30, 26%, 44%);
+  --accent: hsl(28, 53%, 54%);
+
+  /* Semantic */
+  --info: hsl(210, 65%, 50%);
+  --info-bg: hsl(210, 50%, 12%);
+  --info-border: hsl(210, 40%, 25%);
+  --success: hsl(145, 55%, 42%);
+  --success-bg: hsl(145, 55%, 12%);
+  --warning: hsl(38, 85%, 55%);
+  --warning-bg: hsl(38, 50%, 12%);
+  --danger: hsl(0, 65%, 50%);
+  --danger-bg: hsl(0, 50%, 12%);
+  --danger-border: hsl(0, 40%, 25%);
+
+  /* Domain */
+  --domain-teal: hsl(165, 45%, 48%);
+
+  /* Chat */
+  --user-bubble: hsl(30, 26%, 12%);
+
+  /* Fonts */
+  --font-heading: "Press Start 2P", cursive;
+  --font-body: "Silkscreen", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+  --font-chat: "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+
+  /* Transitions */
+  --transition-fast: 150ms ease;
+  --transition-normal: 250ms ease;
+
+  /* Layout */
+  --content-max-width: 900px;
+  --radius: 0px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+/* ============================================================
+   RESET & BASE
+   ============================================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.6;
+  background: var(--base);
+  color: var(--text-default);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Scrollbar */
+* { scrollbar-width: thin; scrollbar-color: var(--stroke) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--stroke); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+/* ============================================================
+   LAYOUT — Page Shell
+   ============================================================ */
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 1rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--stroke);
+  gap: 0.75rem;
+  flex-shrink: 0;
+}
+
+.toolbar__title {
+  font-family: var(--font-heading);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: 1px;
+}
+
+.toolbar__controls {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.toolbar__label {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+}
+
+/* Toggle switch */
+.toggle {
+  position: relative;
+  width: 40px;
+  height: 20px;
+  background: var(--stroke);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+  border: none;
+  outline: none;
+}
+.toggle.active { background: var(--info); }
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  background: var(--text-default);
+  border-radius: 50%;
+  transition: transform var(--transition-fast);
+}
+.toggle.active::after { transform: translateX(20px); }
+
+.toggle:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+}
+
+/* Mode selector pills */
+.mode-pills {
+  display: flex;
+  gap: 2px;
+  background: var(--sunken);
+  padding: 2px;
+  border: 1px solid var(--stroke);
+}
+
+.mode-pill {
+  padding: 0.25rem 0.75rem;
+  font-size: 10px;
+  font-family: var(--font-body);
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.mode-pill:hover { color: var(--text-secondary); }
+.mode-pill.active {
+  background: var(--surface-hover);
+  color: var(--text-default);
+}
+.mode-pill:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: -2px;
+}
+
+/* ============================================================
+   CHAT THREAD
+   ============================================================ */
+.chat-thread {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-thread__content {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: 1rem 1.5rem;
+  width: 100%;
+}
+
+/* ============================================================
+   USER MESSAGE
+   ============================================================ */
+.msg-user {
+  display: flex;
+  justify-content: flex-start;
+  padding: 0.5rem 0;
+}
+
+.msg-user__bubble {
+  background: var(--user-bubble);
+  border-left: 3px solid var(--info);
+  padding: 0.75rem 1rem;
+  max-width: 100%;
+}
+
+.msg-user__text {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-chat);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-default);
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  background: none;
+  border: none;
+}
+
+/* ============================================================
+   ASSISTANT MESSAGE
+   ============================================================ */
+.msg-assistant {
+  padding: 0.5rem 0;
+}
+
+/* --- Text blocks (markdown-body) --- */
+.markdown-body {
+  color: var(--text-default);
+  font-family: var(--font-chat);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.markdown-body p { margin: 0.5em 0; }
+.markdown-body p:first-child { margin-top: 0; }
+.markdown-body p:last-child { margin-bottom: 0; }
+
+.markdown-body code {
+  background: var(--surface-hover);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  padding: 0.15em 0.35em;
+}
+
+.markdown-body pre {
+  background: var(--surface);
+  padding: 0.75em 1em;
+  margin: 0.75em 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-x: auto;
+  border: 1px solid var(--stroke);
+}
+
+.markdown-body pre code {
+  background: none;
+  padding: 0;
+}
+
+/* ============================================================
+   CURRENT: Individual tool blocks (verbose/firehose)
+   ============================================================ */
+.tool-block {
+  margin: 0.5rem 0;
+  border: 1px solid var(--stroke);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.tool-block summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+  font-size: 12px;
+  list-style: none;
+}
+
+.tool-block summary::-webkit-details-marker { display: none; }
+
+.tool-block__icon {
+  width: 0;
+  height: 0;
+  border-left: 5px solid currentColor;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.tool-block[open] > summary .tool-block__icon {
+  transform: rotate(90deg);
+}
+
+.tool-block__name {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tool-block--tool summary { color: var(--warning); }
+.tool-block--thinking summary { color: var(--accent); }
+
+.tool-block__body {
+  border-top: 1px solid var(--stroke);
+  padding: 0.75rem;
+}
+
+.tool-block__section-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin-bottom: 0.25rem;
+}
+
+.tool-block__code {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--base);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-default);
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-x: auto;
+  margin-bottom: 0.5rem;
+}
+
+.tool-block__code:last-child { margin-bottom: 0; }
+
+.tool-block__thinking-content {
+  padding: 0.75rem;
+  border-top: 1px solid var(--stroke);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-style: italic;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ============================================================
+   B+ MODE: Tool Group (collapsed consecutive tools)
+   ============================================================ */
+.tool-group {
+  margin: 0.5rem 0;
+  border: 1px solid var(--stroke);
+  background: var(--surface);
+}
+
+.tool-group__header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  font-family: var(--font-chat);
+  font-size: 12px;
+  width: 100%;
+  text-align: left;
+  transition: color var(--transition-fast);
+}
+
+.tool-group__header:hover { color: var(--text-default); }
+.tool-group__header:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: -2px;
+}
+
+.tool-group__icon {
+  width: 0;
+  height: 0;
+  border-left: 5px solid var(--text-muted);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.tool-group.expanded > .tool-group__header .tool-group__icon {
+  transform: rotate(90deg);
+}
+
+.tool-group__summary-text {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.tool-group__count {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.tool-group__items {
+  border-top: 1px solid var(--stroke);
+  display: none;
+}
+
+.tool-group.expanded > .tool-group__items {
+  display: block;
+}
+
+/* --- Individual tool one-liners inside a group --- */
+.tool-oneliner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.75rem 0.35rem 1.5rem;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--stroke);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.tool-oneliner:last-child { border-bottom: none; }
+.tool-oneliner:hover { background: var(--surface-hover); }
+
+.tool-oneliner__verb {
+  color: var(--warning);
+  font-weight: 600;
+  min-width: 3.5rem;
+}
+
+.tool-oneliner__target {
+  color: var(--text-default);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-oneliner__status {
+  margin-left: auto;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+
+.tool-oneliner__status--ok { color: var(--success); }
+.tool-oneliner__status--fail { color: var(--danger); }
+
+/* Expandable detail within a one-liner */
+.tool-oneliner__detail {
+  display: none;
+  padding: 0.5rem 0.75rem 0.5rem 1.5rem;
+  border-bottom: 1px solid var(--stroke);
+  background: var(--base);
+}
+
+.tool-oneliner__detail.visible { display: block; }
+
+.tool-oneliner__detail pre {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-default);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ============================================================
+   B+ MODE: Failed tool — auto-expanded with danger styling
+   ============================================================ */
+.tool-oneliner--failed {
+  background: var(--danger-bg);
+  border-left: 3px solid var(--danger);
+}
+
+.tool-oneliner--failed .tool-oneliner__verb { color: var(--danger); }
+
+.tool-oneliner__detail--failed {
+  display: block !important;
+  background: var(--danger-bg);
+  border-left: 3px solid var(--danger);
+}
+
+.tool-oneliner__detail--failed pre { color: var(--danger); }
+
+/* ============================================================
+   B+ MODE: Thinking pill
+   ============================================================ */
+.thinking-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.35rem 0;
+  padding: 0.25rem 0.6rem;
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  font-family: var(--font-chat);
+  font-size: 11px;
+  color: var(--accent);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.thinking-pill:hover {
+  background: var(--surface-hover);
+  color: var(--text-default);
+}
+
+.thinking-pill:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+}
+
+.thinking-pill__icon {
+  font-size: 10px;
+}
+
+.thinking-pill__chars {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.thinking-pill__content {
+  display: none;
+  margin: 0 0 0.35rem 0;
+  padding: 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  border-top: none;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-style: italic;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.thinking-pill__content.visible { display: block; }
+
+/* ============================================================
+   B+ MODE: Result truncation
+   ============================================================ */
+.result-truncated {
+  position: relative;
+  max-height: calc(1.5em * 8 + 1rem);
+  overflow: hidden;
+}
+
+.result-truncated.expanded {
+  max-height: none;
+}
+
+.result-truncated__fade {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3em;
+  background: linear-gradient(transparent, var(--base));
+  pointer-events: none;
+}
+
+.result-truncated.expanded .result-truncated__fade { display: none; }
+
+.result-truncated__toggle {
+  display: block;
+  padding: 0.25rem 0.75rem;
+  font-size: 11px;
+  font-family: var(--font-chat);
+  color: var(--info);
+  background: var(--base);
+  border: none;
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+
+.result-truncated__toggle:hover { color: var(--text-default); }
+.result-truncated__toggle:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   B+ MODE: Turn summary
+   ============================================================ */
+.turn-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+  margin-bottom: 0.25rem;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: var(--font-chat);
+}
+
+.turn-summary__stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.turn-summary__dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.turn-summary__expand-btn {
+  margin-left: auto;
+  padding: 0.15rem 0.5rem;
+  font-size: 10px;
+  font-family: var(--font-body);
+  color: var(--text-muted);
+  background: none;
+  border: 1px solid var(--stroke);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.turn-summary__expand-btn:hover {
+  color: var(--text-default);
+  border-color: var(--text-muted);
+}
+
+.turn-summary__expand-btn:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   B+ MODE: Streaming pill (animated)
+   ============================================================ */
+.streaming-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.35rem 0;
+  padding: 0.25rem 0.6rem;
+  background: var(--warning-bg);
+  border: 1px solid hsl(38, 40%, 25%);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--warning);
+}
+
+.streaming-pill__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warning);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+
+/* ============================================================
+   COMPLETED BLOCK
+   ============================================================ */
+.completed-block {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  margin-top: 0.25rem;
+  border-top: 1px solid var(--stroke);
+  font-family: var(--font-chat);
+  font-size: 10px;
+  color: var(--text-secondary);
+}
+
+.completed-block__item {
+  display: inline-flex;
+  align-items: center;
+}
+
+.completed-block__item::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  margin-right: 0.375rem;
+}
+
+.completed-block__item:first-child::before { display: none; }
+
+/* ============================================================
+   ERROR BLOCK
+   ============================================================ */
+.error-block {
+  background: rgba(248, 81, 73, 0.1);
+  border-left: 3px solid var(--danger);
+  padding: 0.75rem 1rem;
+  margin: 0.5rem 0;
+}
+
+.error-block__label {
+  display: block;
+  font-family: var(--font-chat);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--danger);
+  margin-bottom: 0.25rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.error-block__text {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--danger);
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  background: none;
+  border: none;
+}
+
+/* ============================================================
+   SYSTEM MESSAGE
+   ============================================================ */
+.msg-system {
+  padding: 0.25rem 0;
+}
+
+.msg-system__session {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 10px;
+  color: var(--text-secondary);
+}
+
+.msg-system__dot {
+  color: var(--info);
+  font-size: 0.5rem;
+}
+
+.msg-system__id {
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+
+.msg-system__model {
+  color: var(--info);
+}
+
+/* ============================================================
+   TODO BADGE
+   ============================================================ */
+.todo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: var(--surface-hover);
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-family: var(--font-chat);
+}
+
+/* ============================================================
+   LEGEND
+   ============================================================ */
+.legend {
+  padding: 0.75rem 1rem;
+  background: var(--sunken);
+  border-top: 1px solid var(--stroke);
+  flex-shrink: 0;
+}
+
+.legend__inner {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-size: 10px;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+}
+
+.legend__item {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.legend__swatch {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--stroke);
+}
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <!-- ==================== TOOLBAR ==================== -->
+  <div class="toolbar">
+    <span class="toolbar__title">CHAT DENSITY B+</span>
+    <div class="toolbar__controls">
+      <div class="mode-pills" role="radiogroup" aria-label="Display mode">
+        <button class="mode-pill active" data-mode="bplus" role="radio" aria-checked="true">B+ Smart</button>
+        <button class="mode-pill" data-mode="current" role="radio" aria-checked="false">Current</button>
+      </div>
+      <span class="toolbar__label">Streaming</span>
+      <button class="toggle" id="toggleStreaming" aria-label="Toggle streaming demo" role="switch" aria-checked="false"></button>
+    </div>
+  </div>
+
+  <!-- ==================== CHAT THREAD ==================== -->
+  <div class="chat-thread">
+    <div class="chat-thread__content" id="chatContent">
+      <!-- Content injected by JS based on mode -->
+    </div>
+  </div>
+
+  <!-- ==================== LEGEND ==================== -->
+  <div class="legend">
+    <div class="legend__inner">
+      <div class="legend__item"><div class="legend__swatch" style="background: var(--warning)"></div> Tool activity</div>
+      <div class="legend__item"><div class="legend__swatch" style="background: var(--accent)"></div> Thinking</div>
+      <div class="legend__item"><div class="legend__swatch" style="background: var(--danger)"></div> Error / failure</div>
+      <div class="legend__item"><div class="legend__swatch" style="background: var(--info)"></div> User message</div>
+      <div class="legend__item"><div class="legend__swatch" style="background: var(--success)"></div> Success status</div>
+      <div class="legend__item"><div class="legend__swatch" style="background: var(--text-muted)"></div> Metadata / muted</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// DATA — Mock conversation turns
+// ============================================================
+
+const MOCK_DATA = {
+  // Turn 1: Simple text response (no tools)
+  turn1: {
+    user: "What does the useAutoScroll composable do?",
+    thinking: "The user is asking about a specific composable in the codebase. Let me look at the implementation to give an accurate answer about its purpose and API.",
+    thinkingChars: 184,
+    tools: [],
+    text: `<p><code>useAutoScroll</code> is a composable that manages automatic scroll-to-bottom behavior for chat-like containers.</p>
+<p>It exposes two things:</p>
+<ul>
+<li><code>isAtBottom</code> — a reactive boolean that tracks whether the scroll container is currently at the bottom (within a small threshold)</li>
+<li><code>scrollToBottom()</code> — a method that smoothly scrolls to the bottom of the container</li>
+</ul>
+<p>It uses a scroll event listener with passive mode and a 50px threshold to determine "at bottom" state. The ChatThread component uses it to show/hide a "scroll to bottom" button.</p>`,
+    completed: { input: 1247, output: 312, duration: 2100, turns: 1 }
+  },
+
+  // Turn 2: 3 consecutive reads followed by text (tests grouping)
+  turn2: {
+    user: "How does the session controller handle fork mode?",
+    thinking: "I need to trace how fork mode works through the SessionController. Let me read the controller, the provider store, and the workspace composable to understand the full flow from UI trigger to CLI execution.",
+    thinkingChars: 2847,
+    tools: [
+      { name: "Read", verb: "Read", target: "src/composables/SessionController.ts", input: '{ "file_path": "src/composables/SessionController.ts" }', result: "     1\u2192import { ref, shallowRef } from 'vue'\n     2\u2192import type { ChatMessage } from '@/types/chat'\n     3\u2192import type { SessionMeta } from '@/types/session'\n     4\u2192...\n    42\u2192  async send(text: string): Promise<void> {\n    43\u2192    if (this.forkMode.value) {\n    44\u2192      // Fork: create new session from parent\n    45\u2192      const execId = await useProviderStore().forkSession(\n    46\u2192        this.sessionId.value!,\n    47\u2192        text,\n    48\u2192        this.configDir\n    49\u2192      )\n    50\u2192      this.executionId.value = execId\n    51\u2192      this.state.value = 'executing'\n    52\u2192      this.forkMode.value = false\n    53\u2192    } else if (this.sessionId.value) {\n    54\u2192      // Resume existing session\n    55\u2192      ...", status: "ok", lines: 187 },
+      { name: "Read", verb: "Read", target: "src/stores/useProviderStore.ts", input: '{ "file_path": "src/stores/useProviderStore.ts" }', result: "    28\u2192  async forkSession(\n    29\u2192    parentSessionId: string,\n    30\u2192    prompt: string,\n    31\u2192    configDir: string\n    32\u2192  ): Promise<string> {\n    33\u2192    return await invokeForkSession({\n    34\u2192      parentSessionId,\n    35\u2192      prompt,\n    36\u2192      configDir,\n    37\u2192    })\n    38\u2192  }", status: "ok", lines: 94 },
+      { name: "Read", verb: "Read", target: "src/composables/useWorkspace.ts", input: '{ "file_path": "src/composables/useWorkspace.ts" }', result: "    71\u2192  function openSessionAsTab(\n    72\u2192    meta: SessionMeta,\n    73\u2192    pinned: boolean = true\n    74\u2192  ) {\n    75\u2192    const existing = findTabBySessionId(meta.sessionId)\n    76\u2192    if (existing) {\n    77\u2192      activateTab(existing.tabId)\n    78\u2192      return\n    79\u2192    }\n    80\u2192    ...", status: "ok", lines: 142 },
+    ],
+    text: `<p>Fork mode is a three-step flow:</p>
+<ol>
+<li><strong>Trigger:</strong> User clicks "Fork" in sidebar \u2192 App.vue sets <code>controller.forkMode = true</code> and opens the tab</li>
+<li><strong>Send:</strong> When the user types a message, <code>SessionController.send()</code> checks <code>forkMode</code> first. If true, it calls <code>providerStore.forkSession(parentId, text, configDir)</code> instead of <code>resumeSession</code></li>
+<li><strong>Reset:</strong> After the fork IPC call returns an execution ID, fork mode is immediately set back to <code>false</code> \u2014 subsequent messages go through the normal resume path</li>
+</ol>
+<p>The fork creates a new CLI session branched from the parent's conversation history. The new session ID comes back in the <code>SessionStarted</code> event.</p>`,
+    completed: { input: 8421, output: 847, duration: 5200, turns: 1 }
+  },
+
+  // Turn 3: 8 tool calls including Edit and failed Bash (tests grouping, error prominence, scroll economy)
+  turn3: {
+    user: "Add a configurable page size constant to the session cache and wire it through the load command",
+    thinking: "This is a modification task. I need to:\n1. Find the current hardcoded page size in the session cache\n2. Add a constant or config option\n3. Update the load_session_page function signature\n4. Update the Tauri command that calls it\n5. Update the frontend IPC wrapper\n6. Run tests to verify\n\nLet me start by reading the relevant files to understand the current implementation.",
+    thinkingChars: 4213,
+    tools: [
+      { name: "Read", verb: "Read", target: "crates/claudius-core/src/features/browser/session_cache.rs", input: '{ "file_path": "crates/claudius-core/src/features/browser/session_cache.rs" }', result: "     1\u2192use std::collections::HashMap;\n     2\u2192use std::path::PathBuf;\n     3\u2192use std::sync::{LazyLock, Mutex};\n     4\u2192use std::time::{Duration, SystemTime};\n     5\u2192...\n    18\u2192const CACHE_TTL: Duration = Duration::from_secs(60);\n    19\u2192\n    20\u2192pub struct CachedSession {\n    21\u2192    messages: Arc<Vec<SessionMessage>>,\n    22\u2192    mtime: SystemTime,\n    23\u2192    cached_at: Instant,\n    24\u2192}", status: "ok", lines: 67 },
+      { name: "Read", verb: "Read", target: "crates/claudius-core/src/features/browser/jsonl_parser.rs", input: '{ "file_path": "crates/claudius-core/src/features/browser/jsonl_parser.rs" }', result: "    45\u2192pub fn load_session_page(\n    46\u2192    file_path: &Path,\n    47\u2192    offset: usize,\n    48\u2192    limit: usize,\n    49\u2192) -> Result<SessionPage> {\n    50\u2192    let messages = get_or_parse(file_path)?;\n    51\u2192    let total = messages.len();\n    52\u2192    // Tail-based: offset 0 = newest\n    53\u2192    let start = total.saturating_sub(offset + limit);\n    54\u2192    let end = total.saturating_sub(offset);\n    55\u2192    ...", status: "ok", lines: 82 },
+      { name: "Read", verb: "Read", target: "src-tauri/src/commands/browser.rs", input: '{ "file_path": "src-tauri/src/commands/browser.rs" }', result: "    31\u2192#[tauri::command]\n    32\u2192#[specta::specta]\n    33\u2192pub async fn load_session_page(\n    34\u2192    file_path: String,\n    35\u2192    offset: usize,\n    36\u2192    limit: usize,\n    37\u2192) -> Result<SessionPage, CommandError> {\n    38\u2192    ...", status: "ok", lines: 48 },
+      { name: "Read", verb: "Read", target: "src/ipc/browser.ts", input: '{ "file_path": "src/ipc/browser.ts" }', result: "    12\u2192export async function invokeLoadSessionPage(args: {\n    13\u2192  filePath: string\n    14\u2192  offset: number\n    15\u2192  limit: number\n    16\u2192}): Promise<SessionPage> {\n    17\u2192  return invoke('load_session_page', args)\n    18\u2192}", status: "ok", lines: 34 },
+      { name: "Edit", verb: "Edit", target: "crates/claudius-core/src/features/browser/session_cache.rs:18", input: '{ "file_path": "crates/claudius-core/src/features/browser/session_cache.rs", "old_string": "const CACHE_TTL: Duration = Duration::from_secs(60);", "new_string": "const CACHE_TTL: Duration = Duration::from_secs(60);\\n\\n/// Default number of messages per page when loading session history.\\npub const DEFAULT_PAGE_SIZE: usize = 50;" }', result: "Applied edit to session_cache.rs", status: "ok" },
+      { name: "Edit", verb: "Edit", target: "crates/claudius-core/src/features/browser/mod.rs:3", input: '{ "file_path": "crates/claudius-core/src/features/browser/mod.rs", "old_string": "pub use session_cache::CachedSession;", "new_string": "pub use session_cache::{CachedSession, DEFAULT_PAGE_SIZE};" }', result: "Applied edit to mod.rs", status: "ok" },
+      { name: "Bash", verb: "Bash", target: "cargo test -p claudius-core -- browser", input: '{ "command": "cargo test -p claudius-core -- browser" }', result: "error[E0432]: unresolved import `crate::features::browser::DEFAULT_PAGE_SIZE`\n  --> crates/claudius-core/src/commands/browser.rs:4:5\n   |\n4  | use crate::features::browser::DEFAULT_PAGE_SIZE;\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n   |     no `DEFAULT_PAGE_SIZE` in `features::browser`\n\nerror: aborting due to 1 previous error\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored", status: "fail" },
+      { name: "Edit", verb: "Edit", target: "crates/claudius-core/src/features/browser/mod.rs:1", input: '{ "file_path": "crates/claudius-core/src/features/browser/mod.rs", "old_string": "pub mod session_cache;", "new_string": "pub mod session_cache;\\npub use session_cache::DEFAULT_PAGE_SIZE;" }', result: "Applied edit to mod.rs", status: "ok" },
+    ],
+    text: `<p>Added <code>DEFAULT_PAGE_SIZE = 50</code> to the session cache module and exported it through the barrel. The initial test run failed because the re-export in <code>mod.rs</code> was using the old path \u2014 fixed by adding the explicit <code>pub use</code>.</p>
+<p>The constant is now available at <code>features::browser::DEFAULT_PAGE_SIZE</code> for use in the Tauri command and frontend.</p>`,
+    completed: { input: 14832, output: 1293, duration: 18400, turns: 3 }
+  }
+};
+
+
+// ============================================================
+// RENDER FUNCTIONS
+// ============================================================
+
+function renderSystem() {
+  return `
+    <div class="msg-system">
+      <div class="msg-system__session">
+        <span class="msg-system__dot">\u25CF</span>
+        <span class="msg-system__id">a7f3b2c1</span>
+        <span>\u00B7</span>
+        <span class="msg-system__model">claude-opus-4-6</span>
+        <span>\u00B7</span>
+        <span>24 tools</span>
+      </div>
+    </div>`;
+}
+
+function renderUser(text) {
+  return `
+    <div class="msg-user">
+      <div class="msg-user__bubble">
+        <pre class="msg-user__text">${escHtml(text)}</pre>
+      </div>
+    </div>`;
+}
+
+function renderCompleted(c) {
+  return `
+    <div class="completed-block">
+      <span class="completed-block__item">${c.input.toLocaleString()} in / ${c.output.toLocaleString()} out</span>
+      <span class="completed-block__item">${(c.duration / 1000).toFixed(1)}s</span>
+      <span class="completed-block__item">${c.turns} turn${c.turns === 1 ? '' : 's'}</span>
+    </div>`;
+}
+
+// --- CURRENT MODE (verbose/firehose) ---
+
+function renderCurrentThinking(content, chars) {
+  return `
+    <details class="tool-block tool-block--thinking">
+      <summary>
+        <span class="tool-block__icon"></span>
+        <span class="tool-block__name">Thinking\u2026</span>
+      </summary>
+      <div class="tool-block__thinking-content">${escHtml(content)}</div>
+    </details>`;
+}
+
+function renderCurrentTool(tool) {
+  return `
+    <details class="tool-block tool-block--tool">
+      <summary>
+        <span class="tool-block__icon"></span>
+        <span class="tool-block__name">${escHtml(tool.name)}</span>
+      </summary>
+      <div class="tool-block__body">
+        <div class="tool-block__section-label">Input</div>
+        <pre class="tool-block__code">${escHtml(tool.input)}</pre>
+        ${tool.result ? `<div class="tool-block__section-label">Result</div><pre class="tool-block__code">${escHtml(tool.result)}</pre>` : ''}
+      </div>
+    </details>`;
+}
+
+function renderCurrentTurn(turn) {
+  let html = renderUser(turn.user);
+  html += `<div class="msg-assistant">`;
+  if (turn.thinking) html += renderCurrentThinking(turn.thinking, turn.thinkingChars);
+  for (const tool of turn.tools) html += renderCurrentTool(tool);
+  html += `<div class="markdown-body">${turn.text}</div>`;
+  html += renderCompleted(turn.completed);
+  html += `</div>`;
+  return html;
+}
+
+// --- B+ MODE (smart collapse) ---
+
+function renderBplusThinking(content, chars, id) {
+  return `
+    <button class="thinking-pill" onclick="toggleThinking('${id}')" aria-expanded="false" aria-controls="${id}-content">
+      <span class="thinking-pill__icon">\u25B6</span>
+      Thinking
+      <span class="thinking-pill__chars">(${chars.toLocaleString()} chars)</span>
+    </button>
+    <div class="thinking-pill__content" id="${id}-content" role="region">${escHtml(content)}</div>`;
+}
+
+function renderBplusTurnSummary(tools, turnId) {
+  // Count tools by verb
+  const counts = {};
+  for (const t of tools) {
+    const v = t.verb || t.name;
+    counts[v] = (counts[v] || 0) + 1;
+  }
+  const parts = [];
+  const verbMap = { Read: 'read', Edit: 'edited', Bash: 'ran', Grep: 'searched', Glob: 'globbed', Write: 'wrote' };
+  for (const [verb, count] of Object.entries(counts)) {
+    const v = verbMap[verb] || verb.toLowerCase();
+    parts.push(`${v} ${count} file${count > 1 ? 's' : ''}`);
+  }
+  const hasFail = tools.some(t => t.status === 'fail');
+  return `
+    <div class="turn-summary">
+      ${parts.map((p, i) => `${i > 0 ? '<span class="turn-summary__dot"></span>' : ''}<span class="turn-summary__stat">${p}</span>`).join('')}
+      ${hasFail ? '<span class="turn-summary__stat" style="color:var(--danger)">\u26A0 1 failed</span>' : ''}
+      <button class="turn-summary__expand-btn" onclick="toggleAllInTurn('${turnId}')" aria-label="Expand all details">Expand all</button>
+    </div>`;
+}
+
+function renderBplusToolGroup(tools, groupId) {
+  if (tools.length === 0) return '';
+  if (tools.length === 1) return renderBplusToolOneliner(tools[0], groupId + '-0');
+
+  // Count by verb for summary
+  const counts = {};
+  for (const t of tools) {
+    const v = t.verb || t.name;
+    counts[v] = (counts[v] || 0) + 1;
+  }
+  const verbMap = { Read: 'Read', Edit: 'Edited', Bash: 'Ran', Grep: 'Searched', Glob: 'Globbed', Write: 'Wrote' };
+  const summaryParts = [];
+  for (const [verb, count] of Object.entries(counts)) {
+    const v = verbMap[verb] || verb;
+    summaryParts.push(`${v} ${count} file${count > 1 ? 's' : ''}`);
+  }
+
+  const hasFail = tools.some(t => t.status === 'fail');
+
+  let itemsHtml = '';
+  for (let i = 0; i < tools.length; i++) {
+    const t = tools[i];
+    const isFail = t.status === 'fail';
+    const detailId = `${groupId}-detail-${i}`;
+    const resultLines = t.result ? t.result.split('\n') : [];
+    const needsTrunc = resultLines.length > 8;
+    const truncId = `${groupId}-trunc-${i}`;
+
+    itemsHtml += `
+      <div class="tool-oneliner ${isFail ? 'tool-oneliner--failed' : ''}" onclick="toggleDetail('${detailId}')" role="button" tabindex="0" aria-expanded="${isFail ? 'true' : 'false'}">
+        <span class="tool-oneliner__verb">${escHtml(t.verb)}</span>
+        <span class="tool-oneliner__target">${escHtml(t.target)}</span>
+        <span class="tool-oneliner__status ${isFail ? 'tool-oneliner__status--fail' : 'tool-oneliner__status--ok'}">${isFail ? 'FAIL' : '\u2713'}</span>
+      </div>
+      <div class="tool-oneliner__detail ${isFail ? 'tool-oneliner__detail--failed visible' : ''}" id="${detailId}">
+        ${t.result ? (needsTrunc && !isFail ? `
+          <div class="result-truncated" id="${truncId}">
+            <pre>${escHtml(t.result)}</pre>
+            <div class="result-truncated__fade"></div>
+          </div>
+          <button class="result-truncated__toggle" onclick="event.stopPropagation(); toggleTrunc('${truncId}', this)">Show all (${resultLines.length} lines)</button>
+        ` : `<pre>${escHtml(t.result)}</pre>`) : '<pre style="color:var(--text-muted)">No output</pre>'}
+      </div>`;
+  }
+
+  return `
+    <div class="tool-group" id="${groupId}" role="group" aria-label="Used ${tools.length} tools">
+      <button class="tool-group__header" onclick="toggleGroup('${groupId}')" aria-expanded="false">
+        <span class="tool-group__icon"></span>
+        <span class="tool-group__summary-text">${summaryParts.join(', ')}</span>
+        <span class="tool-group__count">(${tools.length} tools${hasFail ? ', 1 failed' : ''})</span>
+      </button>
+      <div class="tool-group__items">${itemsHtml}</div>
+    </div>`;
+}
+
+function renderBplusToolOneliner(tool, id) {
+  const isFail = tool.status === 'fail';
+  const detailId = `${id}-detail`;
+  const resultLines = tool.result ? tool.result.split('\n') : [];
+  const needsTrunc = resultLines.length > 8;
+  const truncId = `${id}-trunc`;
+
+  return `
+    <div class="tool-oneliner ${isFail ? 'tool-oneliner--failed' : ''}" onclick="toggleDetail('${detailId}')" role="button" tabindex="0" aria-expanded="${isFail ? 'true' : 'false'}" style="padding-left:0.75rem">
+      <span class="tool-oneliner__verb">${escHtml(tool.verb)}</span>
+      <span class="tool-oneliner__target">${escHtml(tool.target)}</span>
+      <span class="tool-oneliner__status ${isFail ? 'tool-oneliner__status--fail' : 'tool-oneliner__status--ok'}">${isFail ? 'FAIL' : '\u2713'}</span>
+    </div>
+    <div class="tool-oneliner__detail ${isFail ? 'tool-oneliner__detail--failed visible' : ''}" id="${detailId}" style="padding-left:0.75rem">
+      ${tool.result ? (needsTrunc && !isFail ? `
+        <div class="result-truncated" id="${truncId}">
+          <pre>${escHtml(tool.result)}</pre>
+          <div class="result-truncated__fade"></div>
+        </div>
+        <button class="result-truncated__toggle" onclick="event.stopPropagation(); toggleTrunc('${truncId}', this)">Show all (${resultLines.length} lines)</button>
+      ` : `<pre>${escHtml(tool.result)}</pre>`) : '<pre style="color:var(--text-muted)">No output</pre>'}
+    </div>`;
+}
+
+function renderBplusTurn(turn, turnIndex) {
+  const turnId = `turn-${turnIndex}`;
+  let html = renderUser(turn.user);
+  html += `<div class="msg-assistant" id="${turnId}">`;
+
+  // Thinking pill
+  if (turn.thinking) {
+    html += renderBplusThinking(turn.thinking, turn.thinkingChars, `${turnId}-thinking`);
+  }
+
+  // Turn summary (only if tools exist)
+  if (turn.tools.length > 0) {
+    html += renderBplusTurnSummary(turn.tools, turnId);
+    html += renderBplusToolGroup(turn.tools, `${turnId}-group`);
+  }
+
+  // Text
+  html += `<div class="markdown-body">${turn.text}</div>`;
+  html += renderCompleted(turn.completed);
+  html += `</div>`;
+  return html;
+}
+
+// --- STREAMING DEMO ---
+
+function renderStreamingPill() {
+  return `
+    <div class="streaming-pill" aria-live="polite">
+      <span class="streaming-pill__dot"></span>
+      Reading src/composables/SessionController.ts\u2026
+    </div>`;
+}
+
+// ============================================================
+// INTERACTION HANDLERS
+// ============================================================
+
+function toggleGroup(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.toggle('expanded');
+  const btn = el.querySelector('.tool-group__header');
+  if (btn) btn.setAttribute('aria-expanded', el.classList.contains('expanded'));
+}
+
+function toggleDetail(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.toggle('visible');
+  // Update parent aria-expanded
+  const parent = el.previousElementSibling;
+  if (parent) parent.setAttribute('aria-expanded', el.classList.contains('visible'));
+}
+
+function toggleThinking(id) {
+  const content = document.getElementById(`${id}-content`);
+  const btn = content?.previousElementSibling;
+  if (!content || !btn) return;
+  content.classList.toggle('visible');
+  btn.setAttribute('aria-expanded', content.classList.contains('visible'));
+}
+
+function toggleTrunc(id, btnEl) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.toggle('expanded');
+  if (el.classList.contains('expanded')) {
+    btnEl.textContent = 'Collapse';
+  } else {
+    const lines = el.querySelector('pre')?.textContent?.split('\n').length || 0;
+    btnEl.textContent = `Show all (${lines} lines)`;
+  }
+}
+
+function toggleAllInTurn(turnId) {
+  const turn = document.getElementById(turnId);
+  if (!turn) return;
+  // Expand all groups
+  turn.querySelectorAll('.tool-group').forEach(g => {
+    g.classList.add('expanded');
+    g.querySelector('.tool-group__header')?.setAttribute('aria-expanded', 'true');
+  });
+  // Show all details
+  turn.querySelectorAll('.tool-oneliner__detail').forEach(d => d.classList.add('visible'));
+  // Expand all truncations
+  turn.querySelectorAll('.result-truncated').forEach(r => r.classList.add('expanded'));
+  turn.querySelectorAll('.result-truncated__toggle').forEach(b => b.textContent = 'Collapse');
+  // Expand thinking
+  turn.querySelectorAll('.thinking-pill__content').forEach(t => t.classList.add('visible'));
+  turn.querySelectorAll('.thinking-pill').forEach(b => b.setAttribute('aria-expanded', 'true'));
+  // Update button
+  const btn = turn.querySelector('.turn-summary__expand-btn');
+  if (btn) {
+    if (btn.textContent === 'Collapse all') {
+      // Collapse everything
+      turn.querySelectorAll('.tool-group').forEach(g => {
+        g.classList.remove('expanded');
+        g.querySelector('.tool-group__header')?.setAttribute('aria-expanded', 'false');
+      });
+      turn.querySelectorAll('.tool-oneliner__detail:not(.tool-oneliner__detail--failed)').forEach(d => d.classList.remove('visible'));
+      turn.querySelectorAll('.result-truncated').forEach(r => r.classList.remove('expanded'));
+      turn.querySelectorAll('.thinking-pill__content').forEach(t => t.classList.remove('visible'));
+      turn.querySelectorAll('.thinking-pill').forEach(b => b.setAttribute('aria-expanded', 'false'));
+      btn.textContent = 'Expand all';
+    } else {
+      btn.textContent = 'Collapse all';
+    }
+  }
+}
+
+// ============================================================
+// MODE SWITCHING
+// ============================================================
+
+let currentMode = 'bplus';
+let streamingOn = false;
+
+function render() {
+  const container = document.getElementById('chatContent');
+  let html = renderSystem();
+
+  if (currentMode === 'current') {
+    html += renderCurrentTurn(MOCK_DATA.turn1);
+    html += renderCurrentTurn(MOCK_DATA.turn2);
+    html += renderCurrentTurn(MOCK_DATA.turn3);
+    if (streamingOn) {
+      html += renderUser("Can you also add a max cache size config?");
+      html += `<div class="msg-assistant">`;
+      html += renderCurrentThinking("Let me check the current cache implementation...", 312);
+      html += `
+        <details class="tool-block tool-block--tool" open>
+          <summary>
+            <span class="tool-block__icon"></span>
+            <span class="tool-block__name">Read</span>
+          </summary>
+          <div class="tool-block__body">
+            <div class="tool-block__section-label">Input</div>
+            <pre class="tool-block__code">{ "file_path": "src/composables/SessionController.ts" }</pre>
+            <div style="padding: 0.5rem 0; color: var(--text-muted); font-size: 12px; font-style: italic;">Reading\u2026</div>
+          </div>
+        </details>`;
+      html += `</div>`;
+    }
+  } else {
+    html += renderBplusTurn(MOCK_DATA.turn1, 0);
+    html += renderBplusTurn(MOCK_DATA.turn2, 1);
+    html += renderBplusTurn(MOCK_DATA.turn3, 2);
+    if (streamingOn) {
+      html += renderUser("Can you also add a max cache size config?");
+      html += `<div class="msg-assistant">`;
+      html += `
+        <button class="thinking-pill" style="pointer-events:none; opacity: 0.7;">
+          <span class="thinking-pill__icon">\u25B6</span>
+          Thinking\u2026
+          <span class="thinking-pill__chars" style="animation: pulse 1.2s ease-in-out infinite;">(streaming)</span>
+        </button>`;
+      html += renderStreamingPill();
+      html += `</div>`;
+    }
+  }
+
+  container.innerHTML = html;
+}
+
+// Mode pills
+document.querySelectorAll('.mode-pill').forEach(pill => {
+  pill.addEventListener('click', () => {
+    document.querySelectorAll('.mode-pill').forEach(p => {
+      p.classList.remove('active');
+      p.setAttribute('aria-checked', 'false');
+    });
+    pill.classList.add('active');
+    pill.setAttribute('aria-checked', 'true');
+    currentMode = pill.dataset.mode;
+    render();
+  });
+});
+
+// Streaming toggle
+document.getElementById('toggleStreaming').addEventListener('click', function() {
+  this.classList.toggle('active');
+  streamingOn = this.classList.contains('active');
+  this.setAttribute('aria-checked', streamingOn);
+  render();
+});
+
+// Utility
+function escHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// Initial render
+render();
+</script>
+</body>
+</html>

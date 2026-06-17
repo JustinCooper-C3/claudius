@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Claudius</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+      /* Inline splash — visible instantly before any JS/CSS loads.
+         Matches LoadingScreen.vue styling. Removed by Vue on mount. */
+      body { margin: 0; background: hsl(25, 20%, 4%); }
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        background: hsl(25, 20%, 4%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 1.5rem;
+      }
+      #splash-wordmark {
+        font-family: 'Silkscreen', monospace;
+        font-size: 1.5rem;
+        font-weight: 400;
+        color: rgba(255, 248, 240, 0.87);
+        letter-spacing: 0.05em;
+      }
+      #splash-ticker {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      #splash-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: hsl(28, 53%, 54%);
+        animation: splash-pulse 1.5s ease-in-out infinite;
+      }
+      #splash-label {
+        font-family: 'Silkscreen', monospace;
+        font-size: 0.8rem;
+        color: rgba(255, 248, 240, 0.42);
+      }
+      @keyframes splash-pulse {
+        0%, 100% { opacity: 0.3; transform: scale(0.8); }
+        50% { opacity: 1; transform: scale(1); }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="splash">
+      <div id="splash-wordmark">claudius</div>
+      <div id="splash-ticker">
+        <span id="splash-dot"></span>
+        <span id="splash-label">Starting up...</span>
+      </div>
+    </div>
+    <div id="app"></div>
+    <script>
+      // Startup telemetry — timestamp before any JS framework loads
+      window.__CLAUDIUS_SPLASH_TIME = performance.now();
+      console.info('[perf] splash inline script at ' + performance.now().toFixed(0) + 'ms');
+
+      // Signal Tauri to show the window now that the splash is painted.
+      // Uses __TAURI_INTERNALS__ directly since the Tauri JS API hasn't loaded yet.
+      // Falls back silently if not running in Tauri (e.g., browser dev).
+      requestAnimationFrame(function() {
+        console.info('[perf] splash rAF (window visible) at ' + performance.now().toFixed(0) + 'ms');
+        try {
+          if (window.__TAURI_INTERNALS__) {
+            window.__TAURI_INTERNALS__.invoke('plugin:event|emit', {
+              event: 'claudius:splash-ready',
+              payload: {}
+            });
+            console.info('[perf] splash-ready signal sent at ' + performance.now().toFixed(0) + 'ms');
+          }
+        } catch(e) { /* not in Tauri, ignore */ }
+      });
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

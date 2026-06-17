@@ -1,0 +1,2598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claudius - Project Browser Playground</title>
+<style>
+/* ================================================================
+   CSS Custom Properties (from main.css)
+   ================================================================ */
+:root {
+  --color-bg-primary: #0d1117;
+  --color-bg-secondary: #161b22;
+  --color-bg-tertiary: #21262d;
+  --color-text-primary: #c9d1d9;
+  --color-text-secondary: #8b949e;
+  --color-text-muted: #484f58;
+  --color-accent-blue: #58a6ff;
+  --color-accent-green: #3fb950;
+  --color-accent-red: #f85149;
+  --color-accent-purple: #d2a8ff;
+  --color-accent-orange: #d29922;
+  --color-accent-yellow: #d2a34e;
+  --color-accent-teal: #56d364;
+  --color-border: #30363d;
+  --color-user-bubble: #1f3a5f;
+  --color-assistant-bubble: transparent;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Fira Code', 'JetBrains Mono', 'Cascadia Code', monospace;
+  --font-size-base: 0.9rem;
+  --font-size-sm: 0.8rem;
+  --font-size-xs: 0.75rem;
+  --font-size-code: 0.85rem;
+  --line-height-base: 1.5;
+  --header-height: 48px;
+  --sidebar-width: 280px;
+  --sidebar-min-width: 200px;
+  --sidebar-max-width: 500px;
+  --content-max-width: 900px;
+  --input-min-height: 80px;
+  --input-max-height: 200px;
+  --transition-fast: 150ms ease;
+  --transition-normal: 250ms ease;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  -webkit-font-smoothing: antialiased;
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  overflow: hidden;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--color-bg-tertiary); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-text-muted); }
+
+/* ================================================================
+   App Layout
+   ================================================================ */
+.app {
+  height: 100vh;
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  overflow: hidden;
+}
+
+/* ================================================================
+   Sidebar
+   ================================================================ */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: var(--sidebar-min-width);
+  max-width: var(--sidebar-max-width);
+  background-color: var(--color-bg-secondary);
+  border-right: 1px solid var(--color-border);
+  position: relative;
+  flex-shrink: 0;
+  transition: margin-left var(--transition-normal), opacity var(--transition-normal);
+}
+
+.sidebar--hidden {
+  margin-left: calc(var(--sidebar-width) * -1);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sidebar__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+  min-height: var(--header-height);
+  gap: 0.5rem;
+}
+
+.sidebar__title {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  flex-shrink: 0;
+}
+
+.sidebar__add-btn {
+  background: transparent;
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+.sidebar__add-btn:hover {
+  color: var(--color-text-primary);
+  border-color: var(--color-text-muted);
+  background-color: var(--color-bg-tertiary);
+}
+
+/* Search bar */
+.sidebar__search {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sidebar__search-input {
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+  outline: none;
+  transition: border-color var(--transition-fast);
+}
+.sidebar__search-input::placeholder { color: var(--color-text-muted); }
+.sidebar__search-input:focus { border-color: var(--color-accent-blue); }
+
+/* Sidebar content */
+.sidebar__content {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0.25rem 0;
+  position: relative;
+}
+
+/* Drag handle */
+.sidebar__drag-handle {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 10;
+}
+.sidebar__drag-handle:hover,
+.sidebar__drag-handle--active {
+  background-color: var(--color-accent-blue);
+  opacity: 0.5;
+}
+
+/* Archive drop zone */
+.sidebar__drop-zone {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem;
+  margin: 0.5rem 0.5rem;
+  border: 2px dashed var(--color-accent-orange);
+  border-radius: 6px;
+  color: var(--color-accent-orange);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  background: rgba(210, 153, 34, 0.08);
+  transition: all var(--transition-fast);
+  flex-shrink: 0;
+}
+.sidebar__drop-zone--active {
+  display: flex;
+}
+.sidebar__drop-zone--hover {
+  background: rgba(210, 153, 34, 0.2);
+  border-color: var(--color-accent-yellow);
+}
+
+/* Multi-select action bar */
+.sidebar__action-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.75rem;
+  background: var(--color-bg-tertiary);
+  border-top: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+.sidebar__action-bar--visible {
+  display: flex;
+}
+.sidebar__action-bar__count {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+.sidebar__action-bar__buttons {
+  display: flex;
+  gap: 0.4rem;
+}
+.sidebar__action-bar__btn {
+  padding: 0.2rem 0.5rem;
+  font-size: var(--font-size-xs);
+  font-family: var(--font-sans);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+.sidebar__action-bar__btn:hover {
+  color: var(--color-text-primary);
+  background: var(--color-bg-secondary);
+  border-color: var(--color-text-muted);
+}
+
+/* ================================================================
+   Project Group
+   ================================================================ */
+.project-group__header {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.75rem 0.25rem;
+  cursor: pointer;
+  user-select: none;
+}
+.project-group__header:hover { background-color: rgba(255,255,255,0.02); }
+
+.project-group__chevron {
+  font-size: 0.6rem;
+  color: var(--color-text-muted);
+  transition: transform var(--transition-fast);
+  width: 0.8rem;
+  text-align: center;
+  display: inline-block;
+}
+.project-group__chevron--collapsed { transform: rotate(-90deg); }
+
+.project-group__name {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  flex: 1;
+}
+
+.project-group__count {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+/* Empty group state */
+.project-group__empty {
+  padding: 0.75rem 1rem;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+/* ================================================================
+   Project Item
+   ================================================================ */
+.project-item__header {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.75rem;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+.project-item__header:hover { background-color: var(--color-bg-tertiary); }
+
+.project-item__chevron {
+  font-size: 0.7rem;
+  color: var(--color-text-muted);
+  transition: transform var(--transition-fast);
+  flex-shrink: 0;
+  width: 0.8rem;
+  text-align: center;
+  display: inline-block;
+}
+.project-item__chevron--expanded { transform: rotate(90deg); }
+
+.project-item__name {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Inline rename input */
+.project-item__rename-input {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-accent-blue);
+  border-radius: 3px;
+  padding: 0 0.25rem;
+  font-family: var(--font-sans);
+  outline: none;
+  flex: 1;
+  min-width: 0;
+}
+
+.project-item__badge {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  background-color: var(--color-bg-tertiary);
+  padding: 0.05rem 0.4rem;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+/* Running badge (green) */
+.project-item__running-badge {
+  font-size: var(--font-size-xs);
+  color: #fff;
+  background-color: var(--color-accent-green);
+  padding: 0.05rem 0.35rem;
+  border-radius: 8px;
+  flex-shrink: 0;
+  font-weight: 600;
+  min-width: 18px;
+  text-align: center;
+}
+
+.project-item__sessions {
+  padding-left: 0.5rem;
+}
+
+/* Session sort dropdown */
+.session-sort {
+  display: flex;
+  align-items: center;
+  padding: 0.2rem 0.75rem 0.3rem;
+  gap: 0.3rem;
+}
+.session-sort__label {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+.session-sort__select {
+  font-size: var(--font-size-xs);
+  font-family: var(--font-sans);
+  color: var(--color-accent-blue);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  outline: none;
+}
+.session-sort__select option {
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+
+/* ================================================================
+   Session Item
+   ================================================================ */
+.session-item {
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+  position: relative;
+  user-select: none;
+}
+.session-item:hover { background-color: var(--color-bg-tertiary); }
+.session-item--selected {
+  background-color: var(--color-bg-tertiary);
+  border-left-color: var(--color-accent-blue);
+}
+.session-item--multi-selected {
+  background-color: rgba(88, 166, 255, 0.1);
+  border-left-color: var(--color-accent-blue);
+}
+.session-item--archived {
+  opacity: 0.5;
+}
+.session-item--dragging {
+  opacity: 0.5;
+}
+
+.session-item__title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.session-item__running-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--color-accent-green);
+  flex-shrink: 0;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+.session-item__title {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.session-item__meta {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.session-item__model { color: var(--color-accent-purple); }
+.session-item__branch {
+  color: var(--color-accent-orange);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+}
+
+/* Archive section */
+.archive-section__header {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.75rem;
+  cursor: pointer;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  user-select: none;
+}
+.archive-section__header:hover {
+  color: var(--color-text-secondary);
+}
+.archive-section__chevron {
+  font-size: 0.5rem;
+  transition: transform var(--transition-fast);
+  display: inline-block;
+}
+.archive-section__chevron--expanded {
+  transform: rotate(90deg);
+}
+.archive-section__count {
+  background: var(--color-bg-tertiary);
+  padding: 0 0.3rem;
+  border-radius: 6px;
+  font-size: 0.65rem;
+}
+
+/* Keyboard navigation focus */
+.sidebar-focused {
+  outline: 1px solid var(--color-accent-blue);
+  outline-offset: -1px;
+}
+
+/* ================================================================
+   Main Content Area
+   ================================================================ */
+.main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Header */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--header-height);
+  min-height: var(--header-height);
+  padding: 0 1rem;
+  background-color: var(--color-bg-secondary);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.header__left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.header__sidebar-toggle {
+  background: transparent;
+  border: none;
+  color: var(--color-text-secondary);
+  font-size: 1.1rem;
+  cursor: pointer;
+  padding: 0.1rem 0.3rem;
+  line-height: 1;
+  border-radius: 4px;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+.header__sidebar-toggle:hover {
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-tertiary);
+}
+
+.header__app-name {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  letter-spacing: 0.02em;
+}
+
+.header__status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--color-accent-green);
+  flex-shrink: 0;
+}
+
+.header__right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.header__button {
+  padding: 0.25rem 0.75rem;
+  font-size: var(--font-size-sm);
+  font-family: var(--font-sans);
+  color: var(--color-text-secondary);
+  background-color: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+.header__button:hover {
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-tertiary);
+  border-color: var(--color-text-muted);
+}
+
+/* Empty state */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-height: 0;
+  gap: 0.5rem;
+  user-select: none;
+}
+.empty-state__title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+.empty-state__subtitle {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/* Session preview */
+.session-preview {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+}
+
+.session-preview__header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  background-color: var(--color-bg-secondary);
+  border-bottom: 1px solid var(--color-border);
+  min-height: 40px;
+  flex-shrink: 0;
+}
+
+.session-preview__back {
+  padding: 0.2rem 0.5rem;
+  font-size: var(--font-size-sm);
+  font-family: var(--font-sans);
+  color: var(--color-accent-blue);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+  flex-shrink: 0;
+}
+.session-preview__back:hover { background-color: var(--color-bg-tertiary); }
+
+.session-preview__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  overflow: hidden;
+}
+.session-preview__model { color: var(--color-accent-purple); }
+.session-preview__tokens { font-family: var(--font-mono); }
+.session-preview__branch {
+  color: var(--color-accent-orange);
+  font-family: var(--font-mono);
+}
+
+/* Chat messages */
+.chat-thread {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+.chat-message {
+  max-width: var(--content-max-width);
+  margin: 0 auto 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  line-height: 1.6;
+  font-size: var(--font-size-base);
+}
+
+.chat-message--user {
+  background-color: var(--color-user-bubble);
+  border: 1px solid rgba(88, 166, 255, 0.15);
+}
+
+.chat-message--assistant {
+  background-color: transparent;
+  border-left: 2px solid var(--color-accent-purple);
+  padding-left: 1rem;
+}
+
+.chat-message__role {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.3rem;
+}
+.chat-message--user .chat-message__role { color: var(--color-accent-blue); }
+.chat-message--assistant .chat-message__role { color: var(--color-accent-purple); }
+
+.chat-message__text {
+  color: var(--color-text-primary);
+}
+.chat-message__text code {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-code);
+  background-color: var(--color-bg-tertiary);
+  padding: 0.1rem 0.3rem;
+  border-radius: 3px;
+}
+
+/* Chat input */
+.chat-input {
+  padding: 0.75rem 1rem;
+  background-color: var(--color-bg-primary);
+  border-top: 1px solid var(--color-border);
+}
+
+.chat-input__container {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  background-color: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 0.5rem;
+}
+
+.chat-input__textarea {
+  flex: 1;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  min-height: 40px;
+  max-height: var(--input-max-height);
+  overflow-y: auto;
+  padding: 0.25rem 0.5rem;
+}
+.chat-input__textarea::placeholder { color: var(--color-text-muted); }
+
+.chat-input__send {
+  border: none;
+  border-radius: 6px;
+  padding: 0.4rem 1rem;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+  background-color: var(--color-accent-blue);
+  color: #fff;
+  transition: background-color var(--transition-fast), opacity var(--transition-fast);
+  white-space: nowrap;
+  opacity: 0.4;
+}
+.chat-input__send--active { opacity: 1; }
+.chat-input__send--active:hover { background-color: #4c9aed; }
+
+.chat-input__hint {
+  display: block;
+  max-width: var(--content-max-width);
+  margin: 0.25rem auto 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  text-align: right;
+}
+
+/* ================================================================
+   Context Menu
+   ================================================================ */
+.context-menu {
+  position: fixed;
+  background-color: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 0.25rem 0;
+  min-width: 160px;
+  z-index: 1000;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+.context-menu__item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.4rem 0.75rem;
+  font-size: var(--font-size-sm);
+  font-family: var(--font-sans);
+  color: var(--color-text-primary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+.context-menu__item:hover { background-color: var(--color-bg-tertiary); }
+.context-menu__item--danger { color: var(--color-accent-red); }
+.context-menu__item--disabled {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+.context-menu__item--disabled:hover { background-color: transparent; }
+.context-menu__separator {
+  height: 1px;
+  background-color: var(--color-border);
+  margin: 0.25rem 0;
+}
+
+/* Context menu submenu (Move to Group) */
+.context-submenu {
+  padding: 0.25rem 0.5rem;
+}
+.context-submenu__title {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  padding: 0.2rem 0.25rem 0.3rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.context-submenu__option {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.25rem;
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  border-radius: 3px;
+}
+.context-submenu__option:hover {
+  background: var(--color-bg-tertiary);
+}
+.context-submenu__radio {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--color-text-muted);
+  flex-shrink: 0;
+}
+.context-submenu__radio--selected {
+  border-color: var(--color-accent-blue);
+  background: var(--color-accent-blue);
+  box-shadow: inset 0 0 0 2px var(--color-bg-secondary);
+}
+.context-submenu__new-input {
+  width: 100%;
+  margin-top: 0.3rem;
+  padding: 0.25rem 0.4rem;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  border-radius: 3px;
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-xs);
+  outline: none;
+}
+.context-submenu__new-input:focus {
+  border-color: var(--color-accent-blue);
+}
+
+/* ================================================================
+   Modal / Overlay
+   ================================================================ */
+.modal-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 900;
+}
+
+.modal {
+  background-color: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  width: 440px;
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4);
+}
+.modal--wide {
+  width: 560px;
+  max-height: 80vh;
+}
+
+.modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.modal__title {
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.modal__close {
+  background: transparent;
+  border: none;
+  color: var(--color-text-secondary);
+  font-size: 1.2rem;
+  cursor: pointer;
+  padding: 0.1rem 0.3rem;
+  line-height: 1;
+  border-radius: 4px;
+}
+.modal__close:hover { color: var(--color-text-primary); background: var(--color-bg-tertiary); }
+
+.modal__body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.75rem 1rem;
+}
+
+.modal__footer {
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.modal__btn {
+  padding: 0.35rem 0.75rem;
+  font-size: var(--font-size-sm);
+  font-family: var(--font-sans);
+  border-radius: 4px;
+  cursor: pointer;
+  border: 1px solid var(--color-border);
+  transition: all var(--transition-fast);
+}
+.modal__btn--primary {
+  background-color: var(--color-accent-blue);
+  color: #fff;
+  border-color: var(--color-accent-blue);
+}
+.modal__btn--primary:hover { background-color: #4c9aed; }
+.modal__btn--secondary {
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+.modal__btn--secondary:hover {
+  color: var(--color-text-primary);
+  background: var(--color-bg-tertiary);
+}
+
+/* Discovered project item in modal */
+.discovered-project {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.discovered-project:last-child { border-bottom: none; }
+
+.discovered-project__checkbox {
+  accent-color: var(--color-accent-blue);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.discovered-project__info { flex: 1; }
+.discovered-project__path {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+.discovered-project__name {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+}
+
+/* Onboarding project item (with group dropdown) */
+.onboarding-project {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.onboarding-project:last-child { border-bottom: none; }
+.onboarding-project__group-select {
+  font-size: var(--font-size-xs);
+  font-family: var(--font-sans);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border);
+  border-radius: 3px;
+  padding: 0.15rem 0.3rem;
+  cursor: pointer;
+  outline: none;
+}
+.onboarding-project__group-select option {
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+
+/* Select all row */
+.modal__select-all {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 0.3rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+/* ================================================================
+   Config Dir Picker (dropdown)
+   ================================================================ */
+.config-picker {
+  position: relative;
+  display: inline-block;
+}
+
+.config-picker__trigger {
+  padding: 0.25rem 0.6rem;
+  font-size: var(--font-size-xs);
+  font-family: var(--font-sans);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.config-picker__trigger:hover {
+  color: var(--color-text-primary);
+  border-color: var(--color-text-muted);
+}
+
+.config-picker__dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  min-width: 280px;
+  z-index: 800;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  padding: 0.25rem 0;
+}
+
+.config-picker__option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+  font-family: var(--font-sans);
+}
+.config-picker__option:hover { background-color: var(--color-bg-tertiary); }
+.config-picker__option--selected { border-left: 2px solid var(--color-accent-blue); }
+
+.config-picker__option-name {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  display: block;
+}
+.config-picker__option-path {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  display: block;
+}
+.config-picker__option-account {
+  font-size: var(--font-size-xs);
+  color: var(--color-accent-purple);
+  display: block;
+  margin-top: 0.1rem;
+}
+
+/* ================================================================
+   Command Palette
+   ================================================================ */
+.command-palette-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  padding-top: 15vh;
+  z-index: 950;
+}
+.command-palette {
+  width: 500px;
+  max-height: 400px;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+}
+.command-palette__input {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-base);
+  outline: none;
+}
+.command-palette__input::placeholder { color: var(--color-text-muted); }
+.command-palette__results {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.25rem 0;
+}
+.command-palette__item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+.command-palette__item:hover,
+.command-palette__item--focused {
+  background-color: var(--color-bg-tertiary);
+}
+.command-palette__item-icon {
+  font-size: 0.7rem;
+  color: var(--color-text-muted);
+  width: 1rem;
+  text-align: center;
+  flex-shrink: 0;
+}
+.command-palette__item-info {
+  flex: 1;
+  min-width: 0;
+}
+.command-palette__item-name {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.command-palette__item-detail {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.command-palette__item-time {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+.command-palette__empty {
+  padding: 1.5rem 1rem;
+  text-align: center;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.command-palette__hint {
+  padding: 0.4rem 1rem;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  border-top: 1px solid var(--color-border);
+  text-align: center;
+}
+
+/* Hidden utility */
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar__header">
+      <span class="sidebar__title">Projects</span>
+      <button class="sidebar__add-btn" id="addProjectBtn">+ Add Project</button>
+    </div>
+
+    <div class="sidebar__search">
+      <input
+        type="text"
+        class="sidebar__search-input"
+        id="searchInput"
+        placeholder="Filter projects and sessions... (Ctrl+P)"
+      >
+    </div>
+
+    <div class="sidebar__content" id="sidebarContent">
+      <!-- Populated by JS -->
+    </div>
+
+    <!-- Archive drop zone (shown during drag) -->
+    <div class="sidebar__drop-zone" id="archiveDropZone">Drop to archive</div>
+
+    <!-- Multi-select action bar -->
+    <div class="sidebar__action-bar" id="multiSelectBar">
+      <span class="sidebar__action-bar__count" id="multiSelectCount"></span>
+      <div class="sidebar__action-bar__buttons">
+        <button class="sidebar__action-bar__btn" onclick="bulkArchive()">Archive</button>
+        <button class="sidebar__action-bar__btn" onclick="bulkUnarchive()">Unarchive</button>
+      </div>
+    </div>
+
+    <div class="sidebar__drag-handle" id="dragHandle"></div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main">
+    <!-- Header -->
+    <header class="header">
+      <div class="header__left">
+        <button class="header__sidebar-toggle" id="sidebarToggle" title="Toggle sidebar (Ctrl+B)">&#9776;</button>
+        <span class="header__app-name">Claudius</span>
+        <span class="header__status-dot"></span>
+      </div>
+      <div class="header__right">
+        <div class="config-picker" id="configPicker">
+          <button class="config-picker__trigger" id="configTrigger">
+            <span id="configLabel">Default</span>
+            <span style="font-size:0.6rem">&#9662;</span>
+          </button>
+          <div class="config-picker__dropdown hidden" id="configDropdown"></div>
+        </div>
+        <button class="header__button" id="newSessionBtn">New Session</button>
+      </div>
+    </header>
+
+    <!-- Content area -->
+    <div id="contentArea" style="display:flex;flex-direction:column;flex:1;overflow:hidden;">
+      <!-- Empty state (default) -->
+      <div class="empty-state" id="emptyState">
+        <h2 class="empty-state__title">Claudius</h2>
+        <p class="empty-state__subtitle">Select a session or start a new one</p>
+      </div>
+
+      <!-- Session preview (hidden by default) -->
+      <div class="session-preview hidden" id="sessionPreview">
+        <div class="session-preview__header">
+          <button class="session-preview__back" id="previewBack">&larr; Back</button>
+          <div class="session-preview__meta" id="previewMeta"></div>
+        </div>
+        <div class="chat-thread" id="chatThread"></div>
+      </div>
+    </div>
+
+    <!-- Chat input -->
+    <div class="chat-input">
+      <div class="chat-input__container">
+        <textarea
+          class="chat-input__textarea"
+          id="chatTextarea"
+          placeholder="Send a message..."
+          rows="1"
+        ></textarea>
+        <button class="chat-input__send" id="sendBtn">Send</button>
+      </div>
+      <span class="chat-input__hint">Ctrl+Enter to send</span>
+    </div>
+  </div>
+</div>
+
+<!-- Context menu (hidden, positioned dynamically) -->
+<div class="context-menu hidden" id="contextMenu"></div>
+
+<!-- Add Project Modal -->
+<div class="modal-overlay hidden" id="addProjectModal">
+  <div class="modal">
+    <div class="modal__header">
+      <span class="modal__title">Add Discovered Projects</span>
+      <button class="modal__close" id="modalClose">&times;</button>
+    </div>
+    <div class="modal__body" id="modalBody"></div>
+    <div class="modal__footer">
+      <button class="modal__btn modal__btn--secondary" id="modalCancel">Cancel</button>
+      <button class="modal__btn modal__btn--primary" id="modalConfirm">Add Selected</button>
+    </div>
+  </div>
+</div>
+
+<!-- First-Launch Onboarding Modal -->
+<div class="modal-overlay hidden" id="onboardingModal">
+  <div class="modal modal--wide">
+    <div class="modal__header">
+      <span class="modal__title">Welcome to Claudius — Organize Your Projects</span>
+      <button class="modal__close" id="onboardingClose">&times;</button>
+    </div>
+    <div class="modal__body" id="onboardingBody"></div>
+    <div class="modal__footer">
+      <button class="modal__btn modal__btn--secondary" id="onboardingSkip">Skip</button>
+      <button class="modal__btn modal__btn--primary" id="onboardingConfirm">Import Selected</button>
+    </div>
+  </div>
+</div>
+
+<!-- Command Palette -->
+<div class="command-palette-overlay hidden" id="commandPalette">
+  <div class="command-palette">
+    <input class="command-palette__input" id="commandPaletteInput" placeholder="Search projects and sessions..." autocomplete="off">
+    <div class="command-palette__results" id="commandPaletteResults"></div>
+    <div class="command-palette__hint">Enter to select &middot; Esc to close</div>
+  </div>
+</div>
+
+<script>
+// ====================================================================
+// Mock Data
+// ====================================================================
+
+const MOCK_DATA = {
+  groups: [
+    {
+      name: 'sibling-project',
+      projects: [
+        {
+          id: 'sibling-api-service',
+          name: 'API Service',
+          path: 'D:\\projects\\sibling-project\\engineering\\api-service',
+          sessions: [
+            { id: 'sess-a1b2c3d4', prompt: 'fix the agent memory persistence layer dropping context after 8 turns', time: '15m ago', model: 'opus', branch: 'feat/memory-v2', msgs: 42, running: true, tokens_in: 128400, tokens_out: 45200, archived: false },
+            { id: 'sess-e5f6a7b8', prompt: 'add tool-use streaming to the agent orchestrator', time: '1h ago', model: 'sonnet', branch: 'feat/tool-stream', msgs: 28, running: false, tokens_in: 64200, tokens_out: 22100, archived: false },
+            { id: 'sess-c9d0e1f2', prompt: 'refactor persona loader to validate persona configs on startup', time: '2h ago', model: 'sonnet', branch: 'main', msgs: 15, running: false, tokens_in: 31000, tokens_out: 12400, archived: false },
+            { id: 'sess-a3b4c5d6', prompt: 'debug: agent 3 (Architect) not responding to delegation events', time: '5h ago', model: 'opus', branch: 'fix/agent-dispatch', msgs: 67, running: false, tokens_in: 198000, tokens_out: 72400, archived: false },
+            { id: 'sess-e7f8a9b0', prompt: 'implement session replay for the admin dashboard', time: '8h ago', model: 'sonnet', branch: 'feat/replay', msgs: 33, running: false, tokens_in: 48000, tokens_out: 19200, archived: false },
+            { id: 'sess-c1d2e3f4', prompt: 'write integration tests for multi-agent conversation routing', time: '1d ago', model: 'sonnet', branch: 'main', msgs: 21, running: false, tokens_in: 25800, tokens_out: 11400, archived: true },
+            { id: 'sess-a5b6c7d8', prompt: 'add MCP server config hot-reload without restarting agents', time: '2d ago', model: 'haiku', branch: 'feat/hot-reload', msgs: 12, running: false, tokens_in: 8400, tokens_out: 4200, archived: true },
+            { id: 'sess-e9f0a1b2', prompt: 'audit token usage patterns across all agents for optimization', time: '3d ago', model: 'sonnet', branch: 'main', msgs: 8, running: false, tokens_in: 14200, tokens_out: 6800, archived: false },
+          ]
+        },
+        {
+          id: 'sibling-app-engine',
+          name: 'Demo Engine',
+          path: 'D:\\projects\\sibling-project\\engine',
+          sessions: [
+            { id: 'sess-pe-001', prompt: 'add markdown-to-epub pipeline with chapter detection', time: '4h ago', model: 'sonnet', branch: 'feat/epub', msgs: 19, running: false, tokens_in: 32000, tokens_out: 14800, archived: false },
+            { id: 'sess-pe-002', prompt: 'fix paragraph splitting edge case with nested blockquotes', time: '1d ago', model: 'haiku', branch: 'fix/blockquote', msgs: 7, running: false, tokens_in: 5200, tokens_out: 2800, archived: false },
+            { id: 'sess-pe-003', prompt: 'benchmark rendering performance on 200k-word manuscripts', time: '3d ago', model: 'sonnet', branch: 'main', msgs: 11, running: false, tokens_in: 18400, tokens_out: 9200, archived: false },
+          ]
+        }
+      ]
+    },
+    {
+      name: 'Development',
+      projects: [
+        {
+          id: 'dev-claudius',
+          name: 'Claudius',
+          path: 'C:\\Development\\claudius',
+          sessions: [
+            { id: 'sess-cl-001', prompt: 'implement project browser sidebar with group/session hierarchy', time: '5m ago', model: 'opus', branch: 'feat/project-browser', msgs: 54, running: true, tokens_in: 215000, tokens_out: 88400, archived: false },
+            { id: 'sess-cl-002', prompt: 'refactor the config loader to use TOML instead of JSON', time: '30m ago', model: 'sonnet', branch: 'refactor/toml-config', msgs: 38, running: false, tokens_in: 72000, tokens_out: 31200, archived: false },
+            { id: 'sess-cl-003', prompt: 'add specta type generation for the session browser IPC', time: '2h ago', model: 'sonnet', branch: 'feat/project-browser', msgs: 22, running: false, tokens_in: 41000, tokens_out: 18200, archived: false },
+            { id: 'sess-cl-004', prompt: 'fix: sidebar drag resize not clamping to min/max width on fast moves', time: '3h ago', model: 'haiku', branch: 'fix/sidebar-resize', msgs: 9, running: false, tokens_in: 6200, tokens_out: 3400, archived: false },
+            { id: 'sess-cl-005', prompt: 'wire ClaudeCodeProvider with session continuation and env_remove("CLAUDECODE")', time: '6h ago', model: 'opus', branch: 'feat/provider', msgs: 71, running: false, tokens_in: 248000, tokens_out: 102000, archived: false },
+            { id: 'sess-cl-006', prompt: 'create ADR-011 for claudius user data directory structure', time: '8h ago', model: 'sonnet', branch: 'main', msgs: 16, running: false, tokens_in: 28000, tokens_out: 12400, archived: false },
+            { id: 'sess-cl-007', prompt: 'add pagination to the session list when projects have 100+ sessions', time: '1d ago', model: 'sonnet', branch: 'feat/pagination', msgs: 25, running: false, tokens_in: 38000, tokens_out: 16800, archived: false },
+            { id: 'sess-cl-008', prompt: 'investigate cargo workspace test crash with STATUS_ENTRYPOINT_NOT_FOUND', time: '1d ago', model: 'opus', branch: 'main', msgs: 44, running: false, tokens_in: 164000, tokens_out: 58200, archived: true },
+            { id: 'sess-cl-009', prompt: 'set up tracing_subscriber with Tauri log bridge', time: '2d ago', model: 'sonnet', branch: 'feat/tracing', msgs: 18, running: false, tokens_in: 24000, tokens_out: 11200, archived: true },
+            { id: 'sess-cl-010', prompt: 'design config dir picker UX for multi-account projects', time: '2d ago', model: 'sonnet', branch: 'main', msgs: 14, running: false, tokens_in: 22000, tokens_out: 9800, archived: false },
+            { id: 'sess-cl-011', prompt: 'add xterm.js terminal component with fit addon and dark theme', time: '4d ago', model: 'haiku', branch: 'feat/terminal', msgs: 10, running: false, tokens_in: 7800, tokens_out: 4100, archived: true },
+            { id: 'sess-cl-012', prompt: 'initial project scaffold: tauri v2 + vue 3 + pinia + biome', time: '5d ago', model: 'sonnet', branch: 'main', msgs: 31, running: false, tokens_in: 52000, tokens_out: 24200, archived: false },
+          ]
+        },
+        {
+          id: 'dev-example-app',
+          name: 'Demo API',
+          path: 'C:\\Development\\demo-api',
+          sessions: [
+            { id: 'sess-wb-001', prompt: 'fix the auth middleware race condition on concurrent token refresh', time: '1h ago', model: 'sonnet', branch: 'fix/auth-race', msgs: 24, running: false, tokens_in: 42000, tokens_out: 18400, archived: false },
+            { id: 'sess-wb-002', prompt: 'add pagination to the users endpoint with cursor-based navigation', time: '4h ago', model: 'sonnet', branch: 'feat/pagination', msgs: 16, running: false, tokens_in: 28000, tokens_out: 12800, archived: false },
+            { id: 'sess-wb-003', prompt: 'implement webhook retry queue with exponential backoff', time: '1d ago', model: 'opus', branch: 'feat/webhooks', msgs: 35, running: false, tokens_in: 124000, tokens_out: 48200, archived: false },
+            { id: 'sess-wb-004', prompt: 'refactor database connection pool from r2d2 to deadpool', time: '2d ago', model: 'haiku', branch: 'refactor/pool', msgs: 11, running: false, tokens_in: 8200, tokens_out: 4400, archived: false },
+            { id: 'sess-wb-005', prompt: 'write OpenAPI spec for v2 wellness tracking endpoints', time: '3d ago', model: 'sonnet', branch: 'main', msgs: 20, running: false, tokens_in: 34000, tokens_out: 15200, archived: false },
+          ]
+        }
+      ]
+    },
+    {
+      name: '__ungrouped__',
+      projects: [
+        {
+          id: 'ungrouped-scripts',
+          name: 'Personal Scripts',
+          path: 'C:\\Users\\example\\scripts',
+          sessions: [
+            { id: 'sess-ps-001', prompt: 'create a PowerShell script to batch rename photos by EXIF date', time: '2d ago', model: 'haiku', branch: 'main', msgs: 6, running: false, tokens_in: 4200, tokens_out: 2100, archived: false },
+            { id: 'sess-ps-002', prompt: 'fix the git hook installer to detect zsh vs bash', time: '5d ago', model: 'haiku', branch: 'main', msgs: 4, running: false, tokens_in: 2800, tokens_out: 1400, archived: false },
+          ]
+        },
+        {
+          id: 'ungrouped-dotfiles',
+          name: 'Dotfiles',
+          path: 'C:\\Users\\example\\dotfiles',
+          sessions: [
+            { id: 'sess-df-001', prompt: 'add starship prompt config with git status integration', time: '1w ago', model: 'haiku', branch: 'main', msgs: 5, running: false, tokens_in: 3600, tokens_out: 1800, archived: false },
+          ]
+        }
+      ]
+    },
+    {
+      name: 'Empty Group',
+      projects: []
+    }
+  ],
+  discovered: [
+    { name: 'advent-of-code-2025', path: 'C:\\Development\\advent-of-code-2025' },
+    { name: 'blog-engine', path: 'D:\\Projects\\blog-engine' },
+    { name: 'rust-playground', path: 'C:\\Development\\rust-playground' },
+    { name: 'tauri-experiments', path: 'C:\\Development\\tauri-experiments' },
+    { name: 'memory-research', path: 'D:\\projects\\research\\memory' },
+    { name: 'vim-config', path: 'C:\\Users\\example\\vim-config' },
+  ],
+  configDirs: [
+    { name: 'Default', path: '~/.claude/', account: 'user@example.com' },
+    { name: 'Work', path: '~/.claude-Development-claudius/', account: 'user@work.example.com' },
+  ]
+};
+
+// Mock conversation for session preview
+const MOCK_CONVERSATIONS = {
+  'sess-cl-001': [
+    { role: 'user', text: 'I need to implement the project browser sidebar. The sidebar should show projects grouped by category, with expandable sessions underneath each project. Start with the data model and store.' },
+    { role: 'assistant', text: 'Looking at the existing codebase, I can see you already have the sidebar shell in <code>TheSidebar.vue</code> and the browser store pattern established. Let me trace through the architecture:\n\n1. The <code>useBrowserStore</code> handles project/session state\n2. <code>ProjectGroup.vue</code> renders group headers with collapse\n3. <code>ProjectItem.vue</code> handles individual projects with session expansion\n4. <code>SessionItem.vue</code> renders the session list items\n\nThe data flow is: Rust backend scans <code>~/.claude/projects/</code> and <code>~/.claude-*/</code> directories, sends project entries via IPC, and the store organizes them by group. Sessions are lazy-loaded when a project is expanded.\n\nI\'ll start with the Rust-side <code>ProjectEntry</code> and <code>SessionMeta</code> types, then wire the IPC commands.' },
+    { role: 'user', text: 'Good analysis. Go ahead with the types first, then the Tauri commands. Make sure the session metadata includes git branch and model info.' },
+    { role: 'assistant', text: 'Done. I\'ve created:\n\n- <code>core/browser/types.rs</code> with <code>ProjectEntry</code> and <code>SessionMeta</code> structs\n- <code>commands/browser.rs</code> with <code>list_projects</code> and <code>list_sessions</code> commands\n- Updated the specta type generation to include the new types\n\nThe <code>SessionMeta</code> struct includes: <code>id</code>, <code>last_prompt</code>, <code>modified_at</code>, <code>model</code>, <code>git_branch</code>, <code>message_count</code>, and <code>is_running</code>. The model field is extracted from the session\'s JSONL — specifically the last <code>assistant</code> message\'s model field.' },
+  ],
+  'sess-a1b2c3d4': [
+    { role: 'user', text: 'The agent memory persistence layer is dropping context after 8 turns. The agents lose track of earlier conversation context and start repeating questions. Check the memory store implementation.' },
+    { role: 'assistant', text: 'Found it. The issue is in <code>features/memory/tiered_store.rs</code>. The <code>working_memory</code> buffer has a hard cap of 8 entries with FIFO eviction, but it\'s not promoting important context to <code>episodic_memory</code> before eviction.\n\nThe promotion check at line 142 only fires on explicit <code>.commit()</code> calls, but the agent loop doesn\'t call commit between turns. So context just falls off the end of the buffer silently.\n\nTwo fixes needed:\n1. Auto-promote on eviction (check salience score before dropping)\n2. Add a <code>pre_eviction_hook</code> to the <code>MemoryRouter</code> trait' },
+    { role: 'user', text: 'That explains it. Go with both fixes. The salience threshold should be configurable.' },
+  ],
+  'sess-wb-001': [
+    { role: 'user', text: 'There\'s a race condition in the auth middleware. When two requests hit simultaneously with an expired token, both try to refresh and one gets a 401. The second refresh invalidates the first one\'s new token.' },
+    { role: 'assistant', text: 'Classic token refresh stampede. Looking at <code>middleware/auth.rs</code>:\n\nThe refresh logic at line 87 does: check expired -> refresh -> update store -> retry. But there\'s no lock around the refresh call, so concurrent requests both see the expired token and both call the OAuth endpoint.\n\nThe fix is a refresh mutex with a "refresh-once" pattern:\n1. First request to detect expiry acquires the lock and refreshes\n2. Concurrent requests wait on the lock, then re-check the token (it\'s now fresh)\n3. Use <code>tokio::sync::Mutex</code> since we\'re crossing an await point\n\nThis is a one-file fix. Want me to go ahead?' },
+  ],
+};
+
+// ====================================================================
+// State
+// ====================================================================
+
+let state = {
+  sidebarVisible: true,
+  sidebarWidth: 280,
+  collapsedGroups: new Set(),
+  expandedProjects: new Set(),
+  selectedSessionId: null,
+  selectedSessionIds: new Set(),     // multi-select
+  lastClickedSessionId: null,        // for shift-click range
+  searchQuery: '',
+  contextMenu: null,
+  addProjectModal: false,
+  configPickerOpen: false,
+  selectedConfig: 0,
+  isDragging: false,
+  isDraggingSession: false,
+  sessionSortOrders: {},             // projectId -> 'recent' | 'oldest' | 'most-messages' | 'branch'
+  expandedArchives: new Set(),       // projectId set
+  renamingProjectId: null,
+  focusedItemIndex: -1,              // keyboard nav
+  focusableItems: [],                // keyboard nav cache
+  isFirstLaunch: false,              // set true to show onboarding
+  commandPaletteOpen: false,
+  commandPaletteFocusIdx: 0,
+};
+
+// ====================================================================
+// Helpers
+// ====================================================================
+
+function getGroupNames() {
+  return MOCK_DATA.groups.filter(g => g.name !== '__ungrouped__').map(g => g.name);
+}
+
+function findSessionById(id) {
+  for (const group of MOCK_DATA.groups) {
+    for (const project of group.projects) {
+      const s = project.sessions.find(s => s.id === id);
+      if (s) return { session: s, project, group };
+    }
+  }
+  return null;
+}
+
+function findProjectById(id) {
+  for (const group of MOCK_DATA.groups) {
+    const p = group.projects.find(p => p.id === id);
+    if (p) return { project: p, group };
+  }
+  return null;
+}
+
+function getProjectForSession(sessionId) {
+  for (const group of MOCK_DATA.groups) {
+    for (const project of group.projects) {
+      if (project.sessions.some(s => s.id === sessionId)) return project;
+    }
+  }
+  return null;
+}
+
+function getRunningCount(project) {
+  return project.sessions.filter(s => s.running && !s.archived).length;
+}
+
+function sortSessions(sessions, projectId) {
+  const order = state.sessionSortOrders[projectId] || 'recent';
+  const sorted = [...sessions];
+  switch (order) {
+    case 'oldest': sorted.reverse(); break;
+    case 'most-messages': sorted.sort((a, b) => b.msgs - a.msgs); break;
+    case 'branch': sorted.sort((a, b) => a.branch.localeCompare(b.branch)); break;
+    default: break; // 'recent' is default order
+  }
+  return sorted;
+}
+
+// ====================================================================
+// Rendering
+// ====================================================================
+
+function renderSidebar() {
+  const container = document.getElementById('sidebarContent');
+  const query = state.searchQuery.toLowerCase();
+  let html = '';
+
+  for (const group of MOCK_DATA.groups) {
+    const isUngrouped = group.name === '__ungrouped__';
+    const displayName = isUngrouped ? 'Ungrouped' : group.name;
+
+    // Filter projects
+    const filteredProjects = group.projects.filter(p => {
+      if (!query) return true;
+      if (p.name.toLowerCase().includes(query)) return true;
+      return p.sessions.some(s => s.prompt.toLowerCase().includes(query));
+    });
+
+    const isCollapsed = state.collapsedGroups.has(group.name);
+
+    html += `<div class="project-group">`;
+    html += `<div class="project-group__header" data-group="${group.name}">`;
+    html += `<span class="project-group__chevron ${isCollapsed ? 'project-group__chevron--collapsed' : ''}">&#9662;</span>`;
+    html += `<span class="project-group__name">${displayName}</span>`;
+    html += `<span class="project-group__count">${filteredProjects.length}</span>`;
+    html += `</div>`;
+
+    if (!isCollapsed) {
+      if (filteredProjects.length === 0 && !isUngrouped) {
+        html += `<div class="project-group__empty">Drag projects here or use Add Project</div>`;
+      }
+      for (const project of filteredProjects) {
+        const isExpanded = state.expandedProjects.has(project.id);
+        const allSessions = query
+          ? project.sessions.filter(s => s.prompt.toLowerCase().includes(query) || project.name.toLowerCase().includes(query))
+          : project.sessions;
+        const activeSessions = allSessions.filter(s => !s.archived);
+        const archivedSessions = allSessions.filter(s => s.archived);
+        const runningCount = getRunningCount(project);
+        const isRenaming = state.renamingProjectId === project.id;
+
+        html += `<div class="project-item">`;
+        html += `<div class="project-item__header" data-project="${project.id}" oncontextmenu="showProjectContextMenu(event, '${project.id}')">`;
+        html += `<span class="project-item__chevron ${isExpanded ? 'project-item__chevron--expanded' : ''}">&#9656;</span>`;
+        if (isRenaming) {
+          html += `<input class="project-item__rename-input" data-rename-project="${project.id}" value="${project.name}" onblur="finishRename('${project.id}')" onkeydown="renameKeydown(event, '${project.id}')">`;
+        } else {
+          html += `<span class="project-item__name" data-dblclick-rename="${project.id}">${project.name}</span>`;
+        }
+        if (runningCount > 0) {
+          html += `<span class="project-item__running-badge">${runningCount}</span>`;
+        }
+        html += `<span class="project-item__badge">${activeSessions.length}</span>`;
+        html += `</div>`;
+
+        if (isExpanded) {
+          html += `<div class="project-item__sessions">`;
+
+          // Sort dropdown
+          const sortOrder = state.sessionSortOrders[project.id] || 'recent';
+          html += `<div class="session-sort">`;
+          html += `<span class="session-sort__label">Sort:</span>`;
+          html += `<select class="session-sort__select" data-sort-project="${project.id}">`;
+          html += `<option value="recent" ${sortOrder === 'recent' ? 'selected' : ''}>Recent</option>`;
+          html += `<option value="oldest" ${sortOrder === 'oldest' ? 'selected' : ''}>Oldest</option>`;
+          html += `<option value="most-messages" ${sortOrder === 'most-messages' ? 'selected' : ''}>Most messages</option>`;
+          html += `<option value="branch" ${sortOrder === 'branch' ? 'selected' : ''}>Branch</option>`;
+          html += `</select>`;
+          html += `</div>`;
+
+          const sortedActive = sortSessions(activeSessions, project.id);
+          for (const session of sortedActive) {
+            const isSelected = state.selectedSessionId === session.id;
+            const isMultiSelected = state.selectedSessionIds.has(session.id);
+            const title = session.prompt.length > 70 ? session.prompt.slice(0, 70) + '...' : session.prompt;
+            let cls = 'session-item';
+            if (isSelected) cls += ' session-item--selected';
+            if (isMultiSelected) cls += ' session-item--multi-selected';
+
+            html += `<div class="${cls}" data-session="${session.id}" data-project-id="${project.id}" draggable="true" oncontextmenu="showSessionContextMenu(event, '${session.id}')">`;
+            html += `<div class="session-item__title-row">`;
+            if (session.running) {
+              html += `<span class="session-item__running-dot"></span>`;
+            }
+            html += `<span class="session-item__title">${title}</span>`;
+            html += `</div>`;
+            html += `<div class="session-item__meta">`;
+            html += `<span>${session.time}</span>`;
+            html += `<span class="session-item__model">${session.model}</span>`;
+            html += `<span class="session-item__branch">${session.branch}</span>`;
+            html += `<span>${session.msgs} msgs</span>`;
+            html += `</div>`;
+            html += `</div>`;
+          }
+
+          // Archived section
+          if (archivedSessions.length > 0) {
+            const isArchiveExpanded = state.expandedArchives.has(project.id);
+            html += `<div class="archive-section__header" data-archive-project="${project.id}">`;
+            html += `<span class="archive-section__chevron ${isArchiveExpanded ? 'archive-section__chevron--expanded' : ''}">&#9656;</span>`;
+            html += `<span>Archived</span>`;
+            html += `<span class="archive-section__count">${archivedSessions.length}</span>`;
+            html += `</div>`;
+
+            if (isArchiveExpanded) {
+              for (const session of archivedSessions) {
+                const isSelected = state.selectedSessionId === session.id;
+                const isMultiSelected = state.selectedSessionIds.has(session.id);
+                const title = session.prompt.length > 70 ? session.prompt.slice(0, 70) + '...' : session.prompt;
+                let cls = 'session-item session-item--archived';
+                if (isSelected) cls += ' session-item--selected';
+                if (isMultiSelected) cls += ' session-item--multi-selected';
+
+                html += `<div class="${cls}" data-session="${session.id}" data-project-id="${project.id}" oncontextmenu="showSessionContextMenu(event, '${session.id}')">`;
+                html += `<div class="session-item__title-row">`;
+                html += `<span class="session-item__title">${title}</span>`;
+                html += `</div>`;
+                html += `<div class="session-item__meta">`;
+                html += `<span>${session.time}</span>`;
+                html += `<span class="session-item__model">${session.model}</span>`;
+                html += `<span>${session.msgs} msgs</span>`;
+                html += `</div>`;
+                html += `</div>`;
+              }
+            }
+          }
+
+          html += `</div>`;
+        }
+
+        html += `</div>`;
+      }
+    }
+
+    html += `</div>`;
+  }
+
+  container.innerHTML = html;
+
+  // Bind click events
+  container.querySelectorAll('.project-group__header').forEach(el => {
+    el.addEventListener('click', () => toggleGroup(el.dataset.group));
+  });
+
+  container.querySelectorAll('.project-item__header').forEach(el => {
+    el.addEventListener('click', (e) => {
+      // Don't toggle if clicking rename input
+      if (e.target.classList.contains('project-item__rename-input')) return;
+      toggleProject(el.dataset.project);
+    });
+  });
+
+  // Double-click to rename
+  container.querySelectorAll('[data-dblclick-rename]').forEach(el => {
+    el.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      startRename(el.dataset.dblclickRename);
+    });
+  });
+
+  // Session clicks with multi-select support
+  container.querySelectorAll('.session-item').forEach(el => {
+    el.addEventListener('click', (e) => handleSessionClick(e, el.dataset.session, el.dataset.projectId));
+  });
+
+  // Sort dropdowns
+  container.querySelectorAll('[data-sort-project]').forEach(el => {
+    el.addEventListener('change', (e) => {
+      e.stopPropagation();
+      state.sessionSortOrders[el.dataset.sortProject] = el.value;
+      renderSidebar();
+    });
+    el.addEventListener('click', (e) => e.stopPropagation());
+  });
+
+  // Archive section toggles
+  container.querySelectorAll('[data-archive-project]').forEach(el => {
+    el.addEventListener('click', () => {
+      const pid = el.dataset.archiveProject;
+      if (state.expandedArchives.has(pid)) {
+        state.expandedArchives.delete(pid);
+      } else {
+        state.expandedArchives.add(pid);
+      }
+      renderSidebar();
+    });
+  });
+
+  // Drag events on session items
+  container.querySelectorAll('.session-item[draggable="true"]').forEach(el => {
+    el.addEventListener('dragstart', (e) => {
+      state.isDraggingSession = true;
+      e.dataTransfer.setData('text/plain', el.dataset.session);
+      el.classList.add('session-item--dragging');
+      document.getElementById('archiveDropZone').classList.add('sidebar__drop-zone--active');
+    });
+    el.addEventListener('dragend', () => {
+      state.isDraggingSession = false;
+      el.classList.remove('session-item--dragging');
+      const dz = document.getElementById('archiveDropZone');
+      dz.classList.remove('sidebar__drop-zone--active');
+      dz.classList.remove('sidebar__drop-zone--hover');
+    });
+  });
+
+  // Focus rename input if renaming
+  if (state.renamingProjectId) {
+    const inp = container.querySelector(`[data-rename-project="${state.renamingProjectId}"]`);
+    if (inp) {
+      inp.focus();
+      inp.select();
+    }
+  }
+
+  // Update multi-select bar
+  updateMultiSelectBar();
+}
+
+function renderContent() {
+  const emptyState = document.getElementById('emptyState');
+  const preview = document.getElementById('sessionPreview');
+
+  if (!state.selectedSessionId) {
+    emptyState.classList.remove('hidden');
+    preview.classList.add('hidden');
+    return;
+  }
+
+  emptyState.classList.add('hidden');
+  preview.classList.remove('hidden');
+
+  // Find session data
+  const found = findSessionById(state.selectedSessionId);
+  if (!found) return;
+  const session = found.session;
+
+  // Render preview header — tokens only, no money
+  const meta = document.getElementById('previewMeta');
+  const tokensIn = session.tokens_in?.toLocaleString() || '0';
+  const tokensOut = session.tokens_out?.toLocaleString() || '0';
+
+  meta.innerHTML = `
+    <span class="session-preview__model">${session.model}</span>
+    <span class="session-preview__tokens">${tokensIn} in / ${tokensOut} out</span>
+    <span class="session-preview__branch">${session.branch}</span>
+    <span>${session.time}</span>
+    <span style="font-family:var(--font-mono)">${session.id}</span>
+  `;
+
+  // Render conversation
+  const thread = document.getElementById('chatThread');
+  const messages = MOCK_CONVERSATIONS[session.id];
+
+  if (messages) {
+    thread.innerHTML = messages.map(m => `
+      <div class="chat-message chat-message--${m.role}">
+        <div class="chat-message__role">${m.role}</div>
+        <div class="chat-message__text">${m.text}</div>
+      </div>
+    `).join('');
+  } else {
+    thread.innerHTML = `
+      <div class="chat-message chat-message--user">
+        <div class="chat-message__role">user</div>
+        <div class="chat-message__text">${session.prompt}</div>
+      </div>
+      <div class="chat-message chat-message--assistant">
+        <div class="chat-message__role">assistant</div>
+        <div class="chat-message__text">I'll look into that. Let me examine the relevant files and trace through the issue...</div>
+      </div>
+    `;
+  }
+}
+
+function renderConfigDropdown() {
+  const dropdown = document.getElementById('configDropdown');
+  dropdown.innerHTML = MOCK_DATA.configDirs.map((cfg, i) => `
+    <button class="config-picker__option ${i === state.selectedConfig ? 'config-picker__option--selected' : ''}" data-config-idx="${i}">
+      <span class="config-picker__option-name">${cfg.name}</span>
+      <span class="config-picker__option-path">${cfg.path}</span>
+      <span class="config-picker__option-account">${cfg.account}</span>
+    </button>
+  `).join('');
+
+  dropdown.querySelectorAll('.config-picker__option').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.selectedConfig = parseInt(el.dataset.configIdx);
+      document.getElementById('configLabel').textContent = MOCK_DATA.configDirs[state.selectedConfig].name;
+      toggleConfigPicker(false);
+    });
+  });
+}
+
+function renderAddProjectModal() {
+  const body = document.getElementById('modalBody');
+  body.innerHTML = MOCK_DATA.discovered.map((p, i) => `
+    <div class="discovered-project">
+      <input type="checkbox" class="discovered-project__checkbox" id="disc-${i}">
+      <div class="discovered-project__info">
+        <div class="discovered-project__name">${p.name}</div>
+        <div class="discovered-project__path">${p.path}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ====================================================================
+// Multi-Select
+// ====================================================================
+
+function handleSessionClick(event, sessionId, projectId) {
+  if (event.shiftKey && state.lastClickedSessionId) {
+    // Range select within same project
+    const lastProject = getProjectForSession(state.lastClickedSessionId);
+    const currentProject = getProjectForSession(sessionId);
+    if (lastProject && currentProject && lastProject.id === currentProject.id) {
+      const sessions = currentProject.sessions.filter(s => !s.archived);
+      const lastIdx = sessions.findIndex(s => s.id === state.lastClickedSessionId);
+      const currIdx = sessions.findIndex(s => s.id === sessionId);
+      if (lastIdx !== -1 && currIdx !== -1) {
+        const start = Math.min(lastIdx, currIdx);
+        const end = Math.max(lastIdx, currIdx);
+        for (let i = start; i <= end; i++) {
+          state.selectedSessionIds.add(sessions[i].id);
+        }
+      }
+    }
+  } else if (event.ctrlKey || event.metaKey) {
+    // Toggle individual
+    if (state.selectedSessionIds.has(sessionId)) {
+      state.selectedSessionIds.delete(sessionId);
+    } else {
+      state.selectedSessionIds.add(sessionId);
+    }
+    state.lastClickedSessionId = sessionId;
+  } else {
+    // Normal click — clear multi-select, select single
+    state.selectedSessionIds.clear();
+    state.selectedSessionId = sessionId;
+    state.lastClickedSessionId = sessionId;
+    renderSidebar();
+    renderContent();
+    return;
+  }
+  renderSidebar();
+}
+
+function updateMultiSelectBar() {
+  const bar = document.getElementById('multiSelectBar');
+  const count = state.selectedSessionIds.size;
+  if (count > 0) {
+    bar.classList.add('sidebar__action-bar--visible');
+    document.getElementById('multiSelectCount').textContent = `${count} selected`;
+  } else {
+    bar.classList.remove('sidebar__action-bar--visible');
+  }
+}
+
+function bulkArchive() {
+  state.selectedSessionIds.forEach(id => {
+    const found = findSessionById(id);
+    if (found) found.session.archived = true;
+  });
+  state.selectedSessionIds.clear();
+  renderSidebar();
+  console.log('Bulk archive complete');
+}
+
+function bulkUnarchive() {
+  state.selectedSessionIds.forEach(id => {
+    const found = findSessionById(id);
+    if (found) found.session.archived = false;
+  });
+  state.selectedSessionIds.clear();
+  renderSidebar();
+  console.log('Bulk unarchive complete');
+}
+
+// ====================================================================
+// Inline Rename
+// ====================================================================
+
+function startRename(projectId) {
+  state.renamingProjectId = projectId;
+  renderSidebar();
+}
+
+function finishRename(projectId) {
+  const input = document.querySelector(`[data-rename-project="${projectId}"]`);
+  if (input && input.value.trim()) {
+    const found = findProjectById(projectId);
+    if (found) {
+      found.project.name = input.value.trim();
+      console.log(`Renamed project ${projectId} to "${input.value.trim()}"`);
+    }
+  }
+  state.renamingProjectId = null;
+  renderSidebar();
+}
+
+function renameKeydown(event, projectId) {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    finishRename(projectId);
+  } else if (event.key === 'Escape') {
+    state.renamingProjectId = null;
+    renderSidebar();
+  }
+  event.stopPropagation();
+}
+
+// ====================================================================
+// Actions
+// ====================================================================
+
+function toggleSidebar() {
+  state.sidebarVisible = !state.sidebarVisible;
+  const sidebar = document.getElementById('sidebar');
+  if (state.sidebarVisible) {
+    sidebar.classList.remove('sidebar--hidden');
+  } else {
+    sidebar.classList.add('sidebar--hidden');
+  }
+}
+
+function toggleGroup(name) {
+  if (state.collapsedGroups.has(name)) {
+    state.collapsedGroups.delete(name);
+  } else {
+    state.collapsedGroups.add(name);
+  }
+  renderSidebar();
+}
+
+function toggleProject(id) {
+  if (state.expandedProjects.has(id)) {
+    state.expandedProjects.delete(id);
+  } else {
+    state.expandedProjects.add(id);
+  }
+  renderSidebar();
+}
+
+function selectSession(id) {
+  state.selectedSessionId = id;
+  state.selectedSessionIds.clear();
+  renderSidebar();
+  renderContent();
+}
+
+function clearSelection() {
+  state.selectedSessionId = null;
+  state.selectedSessionIds.clear();
+  renderSidebar();
+  renderContent();
+}
+
+function toggleConfigPicker(forceState) {
+  state.configPickerOpen = forceState !== undefined ? forceState : !state.configPickerOpen;
+  const dropdown = document.getElementById('configDropdown');
+  if (state.configPickerOpen) {
+    dropdown.classList.remove('hidden');
+  } else {
+    dropdown.classList.add('hidden');
+  }
+}
+
+// ====================================================================
+// Context Menus
+// ====================================================================
+
+function showProjectContextMenu(event, projectId) {
+  event.preventDefault();
+  event.stopPropagation();
+  const menu = document.getElementById('contextMenu');
+
+  // Find current group for the project
+  const found = findProjectById(projectId);
+  const currentGroup = found ? found.group.name : '';
+  const groupNames = getGroupNames();
+
+  let groupOptions = groupNames.map(name => {
+    const isSelected = name === currentGroup;
+    return `<div class="context-submenu__option" onclick="moveToGroup('${projectId}', '${name}')">
+      <span class="context-submenu__radio ${isSelected ? 'context-submenu__radio--selected' : ''}"></span>
+      <span>${name}</span>
+    </div>`;
+  }).join('');
+
+  // Ungrouped option
+  const isUngrouped = currentGroup === '__ungrouped__';
+  groupOptions += `<div class="context-submenu__option" onclick="moveToGroup('${projectId}', '__ungrouped__')">
+    <span class="context-submenu__radio ${isUngrouped ? 'context-submenu__radio--selected' : ''}"></span>
+    <span>Ungrouped</span>
+  </div>`;
+
+  menu.innerHTML = `
+    <button class="context-menu__item" onclick="contextAction('rename', '${projectId}')">Rename</button>
+    <div class="context-menu__separator"></div>
+    <div class="context-submenu">
+      <div class="context-submenu__title">Move to Group</div>
+      ${groupOptions}
+      <input class="context-submenu__new-input" placeholder="+ New group name..." onkeydown="newGroupKeydown(event, '${projectId}')">
+    </div>
+    <div class="context-menu__separator"></div>
+    <button class="context-menu__item" onclick="contextAction('new-session', '${projectId}')">New Session</button>
+    <div class="context-menu__separator"></div>
+    <button class="context-menu__item context-menu__item--danger" onclick="contextAction('remove', '${projectId}')">Remove</button>
+  `;
+  positionContextMenu(menu, event.clientX, event.clientY);
+}
+
+function showSessionContextMenu(event, sessionId) {
+  event.preventDefault();
+  event.stopPropagation();
+  const menu = document.getElementById('contextMenu');
+  const found = findSessionById(sessionId);
+  const isArchived = found && found.session.archived;
+
+  menu.innerHTML = `
+    <button class="context-menu__item" onclick="contextAction('resume', '${sessionId}')">Resume</button>
+    <button class="context-menu__item" onclick="contextAction('fork', '${sessionId}')">Fork</button>
+    <button class="context-menu__item" onclick="contextAction('copy-id', '${sessionId}')">Copy ID</button>
+    <div class="context-menu__separator"></div>
+    ${isArchived
+      ? `<button class="context-menu__item" onclick="contextAction('unarchive', '${sessionId}')">Unarchive</button>`
+      : `<button class="context-menu__item" onclick="contextAction('archive', '${sessionId}')">Archive</button>`
+    }
+    <div class="context-menu__separator"></div>
+    <button class="context-menu__item context-menu__item--disabled context-menu__item--danger">Delete</button>
+  `;
+  positionContextMenu(menu, event.clientX, event.clientY);
+}
+
+function positionContextMenu(menu, x, y) {
+  menu.classList.remove('hidden');
+  menu.style.left = x + 'px';
+  menu.style.top = y + 'px';
+
+  // Adjust if overflowing
+  requestAnimationFrame(() => {
+    const rect = menu.getBoundingClientRect();
+    if (rect.right > window.innerWidth) {
+      menu.style.left = (x - rect.width) + 'px';
+    }
+    if (rect.bottom > window.innerHeight) {
+      menu.style.top = (y - rect.height) + 'px';
+    }
+  });
+}
+
+function hideContextMenu() {
+  document.getElementById('contextMenu').classList.add('hidden');
+}
+
+function contextAction(action, targetId) {
+  hideContextMenu();
+  console.log(`Context action: ${action} on ${targetId}`);
+
+  if (action === 'copy-id') {
+    navigator.clipboard?.writeText(targetId);
+  } else if (action === 'rename') {
+    startRename(targetId);
+  } else if (action === 'archive') {
+    const found = findSessionById(targetId);
+    if (found) { found.session.archived = true; renderSidebar(); }
+  } else if (action === 'unarchive') {
+    const found = findSessionById(targetId);
+    if (found) { found.session.archived = false; renderSidebar(); }
+  }
+}
+
+function moveToGroup(projectId, groupName) {
+  hideContextMenu();
+  console.log(`Move project ${projectId} to group ${groupName}`);
+  // In a real app, this would update the data model
+}
+
+function newGroupKeydown(event, projectId) {
+  if (event.key === 'Enter' && event.target.value.trim()) {
+    const newName = event.target.value.trim();
+    console.log(`Create group "${newName}" and move project ${projectId} to it`);
+    // In a real app: create group, move project
+    MOCK_DATA.groups.splice(MOCK_DATA.groups.length - 1, 0, { name: newName, projects: [] });
+    hideContextMenu();
+    renderSidebar();
+  }
+  event.stopPropagation();
+}
+
+// ====================================================================
+// Drag & Drop Archive
+// ====================================================================
+
+function initDropZone() {
+  const dz = document.getElementById('archiveDropZone');
+
+  dz.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dz.classList.add('sidebar__drop-zone--hover');
+  });
+
+  dz.addEventListener('dragleave', () => {
+    dz.classList.remove('sidebar__drop-zone--hover');
+  });
+
+  dz.addEventListener('drop', (e) => {
+    e.preventDefault();
+    const sessionId = e.dataTransfer.getData('text/plain');
+    if (sessionId) {
+      // Archive the dragged session (and any multi-selected)
+      const toArchive = state.selectedSessionIds.size > 0 && state.selectedSessionIds.has(sessionId)
+        ? [...state.selectedSessionIds]
+        : [sessionId];
+
+      toArchive.forEach(id => {
+        const found = findSessionById(id);
+        if (found) found.session.archived = true;
+      });
+      state.selectedSessionIds.clear();
+      console.log(`Archived sessions: ${toArchive.join(', ')}`);
+    }
+    dz.classList.remove('sidebar__drop-zone--hover');
+    dz.classList.remove('sidebar__drop-zone--active');
+    renderSidebar();
+  });
+}
+
+// ====================================================================
+// Sidebar Drag Resize
+// ====================================================================
+
+function initDragResize() {
+  const handle = document.getElementById('dragHandle');
+  const sidebar = document.getElementById('sidebar');
+
+  handle.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    state.isDragging = true;
+    handle.classList.add('sidebar__drag-handle--active');
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    const onMove = (e) => {
+      const newWidth = Math.min(
+        Math.max(e.clientX, parseInt(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-min-width'))),
+        parseInt(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-max-width'))
+      );
+      sidebar.style.width = newWidth + 'px';
+      state.sidebarWidth = newWidth;
+    };
+
+    const onUp = () => {
+      state.isDragging = false;
+      handle.classList.remove('sidebar__drag-handle--active');
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  });
+}
+
+// ====================================================================
+// Chat Input
+// ====================================================================
+
+function initChatInput() {
+  const textarea = document.getElementById('chatTextarea');
+  const sendBtn = document.getElementById('sendBtn');
+
+  function updateSendState() {
+    if (textarea.value.trim().length > 0) {
+      sendBtn.classList.add('chat-input__send--active');
+    } else {
+      sendBtn.classList.remove('chat-input__send--active');
+    }
+  }
+
+  textarea.addEventListener('input', () => {
+    textarea.style.height = 'auto';
+    textarea.style.height = Math.min(textarea.scrollHeight, 200) + 'px';
+    updateSendState();
+  });
+
+  textarea.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.ctrlKey) {
+      e.preventDefault();
+      if (textarea.value.trim()) {
+        console.log('Send:', textarea.value.trim());
+        textarea.value = '';
+        textarea.style.height = 'auto';
+        updateSendState();
+      }
+    }
+  });
+
+  sendBtn.addEventListener('click', () => {
+    if (textarea.value.trim()) {
+      console.log('Send:', textarea.value.trim());
+      textarea.value = '';
+      textarea.style.height = 'auto';
+      updateSendState();
+    }
+  });
+}
+
+// ====================================================================
+// Command Palette
+// ====================================================================
+
+function openCommandPalette() {
+  state.commandPaletteOpen = true;
+  state.commandPaletteFocusIdx = 0;
+  const overlay = document.getElementById('commandPalette');
+  const input = document.getElementById('commandPaletteInput');
+  overlay.classList.remove('hidden');
+  input.value = '';
+  input.focus();
+  renderCommandPaletteResults('');
+}
+
+function closeCommandPalette() {
+  state.commandPaletteOpen = false;
+  document.getElementById('commandPalette').classList.add('hidden');
+}
+
+function getCommandPaletteItems(query) {
+  const items = [];
+  const q = query.toLowerCase();
+
+  for (const group of MOCK_DATA.groups) {
+    for (const project of group.projects) {
+      // Add project entry
+      if (!q || project.name.toLowerCase().includes(q)) {
+        items.push({
+          type: 'project',
+          id: project.id,
+          name: project.name,
+          detail: project.path,
+          time: '',
+          icon: '&#9632;'
+        });
+      }
+
+      // Add session entries
+      for (const session of project.sessions) {
+        if (!q || session.prompt.toLowerCase().includes(q) || project.name.toLowerCase().includes(q)) {
+          items.push({
+            type: 'session',
+            id: session.id,
+            projectId: project.id,
+            name: session.prompt.length > 60 ? session.prompt.slice(0, 60) + '...' : session.prompt,
+            detail: `${project.name} - ${session.model}`,
+            time: session.time,
+            icon: '&#9655;'
+          });
+        }
+      }
+    }
+  }
+
+  // Sort: recent items first (sessions before projects), then alphabetically
+  return items.slice(0, 20);
+}
+
+function renderCommandPaletteResults(query) {
+  const results = document.getElementById('commandPaletteResults');
+  const items = getCommandPaletteItems(query);
+
+  if (items.length === 0) {
+    results.innerHTML = '<div class="command-palette__empty">No results found</div>';
+    return;
+  }
+
+  state.commandPaletteFocusIdx = Math.min(state.commandPaletteFocusIdx, items.length - 1);
+
+  results.innerHTML = items.map((item, idx) => `
+    <div class="command-palette__item ${idx === state.commandPaletteFocusIdx ? 'command-palette__item--focused' : ''}"
+         data-cp-idx="${idx}" data-cp-type="${item.type}" data-cp-id="${item.id}" ${item.projectId ? `data-cp-project="${item.projectId}"` : ''}>
+      <span class="command-palette__item-icon">${item.icon}</span>
+      <div class="command-palette__item-info">
+        <div class="command-palette__item-name">${item.name}</div>
+        <div class="command-palette__item-detail">${item.detail}</div>
+      </div>
+      ${item.time ? `<span class="command-palette__item-time">${item.time}</span>` : ''}
+    </div>
+  `).join('');
+
+  results.querySelectorAll('.command-palette__item').forEach(el => {
+    el.addEventListener('click', () => commandPaletteSelect(el));
+    el.addEventListener('mouseover', () => {
+      state.commandPaletteFocusIdx = parseInt(el.dataset.cpIdx);
+      results.querySelectorAll('.command-palette__item').forEach((e, i) => {
+        e.classList.toggle('command-palette__item--focused', i === state.commandPaletteFocusIdx);
+      });
+    });
+  });
+}
+
+function commandPaletteSelect(el) {
+  const type = el.dataset.cpType;
+  const id = el.dataset.cpId;
+  closeCommandPalette();
+
+  if (type === 'project') {
+    state.expandedProjects.add(id);
+    renderSidebar();
+  } else if (type === 'session') {
+    const projectId = el.dataset.cpProject;
+    if (projectId) state.expandedProjects.add(projectId);
+    selectSession(id);
+  }
+}
+
+function initCommandPalette() {
+  const input = document.getElementById('commandPaletteInput');
+  const overlay = document.getElementById('commandPalette');
+
+  input.addEventListener('input', () => {
+    state.commandPaletteFocusIdx = 0;
+    renderCommandPaletteResults(input.value);
+  });
+
+  input.addEventListener('keydown', (e) => {
+    const items = document.querySelectorAll('.command-palette__item');
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      state.commandPaletteFocusIdx = Math.min(state.commandPaletteFocusIdx + 1, items.length - 1);
+      items.forEach((el, i) => el.classList.toggle('command-palette__item--focused', i === state.commandPaletteFocusIdx));
+      items[state.commandPaletteFocusIdx]?.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      state.commandPaletteFocusIdx = Math.max(state.commandPaletteFocusIdx - 1, 0);
+      items.forEach((el, i) => el.classList.toggle('command-palette__item--focused', i === state.commandPaletteFocusIdx));
+      items[state.commandPaletteFocusIdx]?.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const focused = items[state.commandPaletteFocusIdx];
+      if (focused) commandPaletteSelect(focused);
+    } else if (e.key === 'Escape') {
+      closeCommandPalette();
+    }
+  });
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeCommandPalette();
+  });
+}
+
+// ====================================================================
+// Keyboard Navigation
+// ====================================================================
+
+function initKeyboardNav() {
+  const sidebar = document.getElementById('sidebarContent');
+
+  sidebar.addEventListener('keydown', (e) => {
+    if (state.renamingProjectId) return;
+
+    const focusable = sidebar.querySelectorAll('.project-group__header, .project-item__header, .session-item');
+    const items = Array.from(focusable);
+    if (items.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      state.focusedItemIndex = Math.min(state.focusedItemIndex + 1, items.length - 1);
+      updateFocus(items);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      state.focusedItemIndex = Math.max(state.focusedItemIndex - 1, 0);
+      updateFocus(items);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const item = items[state.focusedItemIndex];
+      if (item) item.click();
+    } else if (e.key === 'Escape') {
+      state.focusedItemIndex = -1;
+      items.forEach(i => i.classList.remove('sidebar-focused'));
+      sidebar.blur();
+    }
+  });
+
+  sidebar.setAttribute('tabindex', '0');
+}
+
+function updateFocus(items) {
+  items.forEach((item, i) => {
+    item.classList.toggle('sidebar-focused', i === state.focusedItemIndex);
+  });
+  items[state.focusedItemIndex]?.scrollIntoView({ block: 'nearest' });
+}
+
+// ====================================================================
+// Onboarding Modal (First Launch Bulk Import)
+// ====================================================================
+
+function showOnboarding() {
+  const body = document.getElementById('onboardingBody');
+  const groups = getGroupNames();
+
+  let html = `
+    <p style="font-size:var(--font-size-sm);color:var(--color-text-secondary);margin-bottom:0.75rem;">
+      We found ${MOCK_DATA.discovered.length} projects on your machine. Check the ones you want to import and assign them to groups.
+    </p>
+    <div class="modal__select-all">
+      <input type="checkbox" id="onboarding-select-all" onclick="toggleOnboardingAll(this.checked)" style="accent-color:var(--color-accent-blue);width:16px;height:16px;cursor:pointer;">
+      <label for="onboarding-select-all" style="cursor:pointer;">Select All</label>
+    </div>
+  `;
+
+  html += MOCK_DATA.discovered.map((p, i) => `
+    <div class="onboarding-project">
+      <input type="checkbox" class="discovered-project__checkbox onboarding-cb" id="onb-${i}" style="accent-color:var(--color-accent-blue);width:16px;height:16px;cursor:pointer;">
+      <div class="discovered-project__info" style="flex:1;">
+        <div class="discovered-project__name">${p.name}</div>
+        <div class="discovered-project__path">${p.path}</div>
+      </div>
+      <select class="onboarding-project__group-select" id="onb-group-${i}">
+        <option value="__ungrouped__">Ungrouped</option>
+        ${groups.map(g => `<option value="${g}">${g}</option>`).join('')}
+      </select>
+    </div>
+  `).join('');
+
+  body.innerHTML = html;
+  document.getElementById('onboardingModal').classList.remove('hidden');
+}
+
+function toggleOnboardingAll(checked) {
+  document.querySelectorAll('.onboarding-cb').forEach(cb => cb.checked = checked);
+}
+
+function initOnboarding() {
+  document.getElementById('onboardingClose').addEventListener('click', () => {
+    document.getElementById('onboardingModal').classList.add('hidden');
+  });
+  document.getElementById('onboardingSkip').addEventListener('click', () => {
+    document.getElementById('onboardingModal').classList.add('hidden');
+  });
+  document.getElementById('onboardingConfirm').addEventListener('click', () => {
+    const selected = [];
+    document.querySelectorAll('.onboarding-cb').forEach((cb, i) => {
+      if (cb.checked) {
+        const groupSelect = document.getElementById(`onb-group-${i}`);
+        selected.push({
+          project: MOCK_DATA.discovered[i],
+          group: groupSelect.value
+        });
+      }
+    });
+    console.log('Onboarding import:', selected);
+    document.getElementById('onboardingModal').classList.add('hidden');
+  });
+
+  document.getElementById('onboardingModal').addEventListener('click', (e) => {
+    if (e.target === document.getElementById('onboardingModal')) {
+      document.getElementById('onboardingModal').classList.add('hidden');
+    }
+  });
+}
+
+// ====================================================================
+// Event Binding
+// ====================================================================
+
+function init() {
+  // Sidebar toggle
+  document.getElementById('sidebarToggle').addEventListener('click', toggleSidebar);
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.key === 'b') {
+      e.preventDefault();
+      toggleSidebar();
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'p') {
+      e.preventDefault();
+      if (state.commandPaletteOpen) {
+        closeCommandPalette();
+      } else {
+        openCommandPalette();
+      }
+    }
+  });
+
+  // Search
+  document.getElementById('searchInput').addEventListener('input', (e) => {
+    state.searchQuery = e.target.value;
+    // Auto-expand all projects when searching
+    if (state.searchQuery) {
+      for (const group of MOCK_DATA.groups) {
+        state.collapsedGroups.delete(group.name);
+        for (const project of group.projects) {
+          state.expandedProjects.add(project.id);
+        }
+      }
+    }
+    renderSidebar();
+  });
+
+  // New session
+  document.getElementById('newSessionBtn').addEventListener('click', clearSelection);
+
+  // Preview back
+  document.getElementById('previewBack').addEventListener('click', clearSelection);
+
+  // Add project modal
+  document.getElementById('addProjectBtn').addEventListener('click', () => {
+    renderAddProjectModal();
+    document.getElementById('addProjectModal').classList.remove('hidden');
+  });
+
+  document.getElementById('modalClose').addEventListener('click', () => {
+    document.getElementById('addProjectModal').classList.add('hidden');
+  });
+  document.getElementById('modalCancel').addEventListener('click', () => {
+    document.getElementById('addProjectModal').classList.add('hidden');
+  });
+  document.getElementById('modalConfirm').addEventListener('click', () => {
+    const checked = document.querySelectorAll('.discovered-project__checkbox:checked');
+    console.log('Adding projects:', Array.from(checked).map(c => c.id));
+    document.getElementById('addProjectModal').classList.add('hidden');
+  });
+
+  // Click overlay to close modal
+  document.getElementById('addProjectModal').addEventListener('click', (e) => {
+    if (e.target === document.getElementById('addProjectModal')) {
+      document.getElementById('addProjectModal').classList.add('hidden');
+    }
+  });
+
+  // Config picker
+  document.getElementById('configTrigger').addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleConfigPicker();
+  });
+
+  // Dismiss context menu and config picker on click
+  document.addEventListener('click', () => {
+    hideContextMenu();
+    toggleConfigPicker(false);
+  });
+
+  // Init subsystems
+  initDragResize();
+  initChatInput();
+  initDropZone();
+  initCommandPalette();
+  initKeyboardNav();
+  initOnboarding();
+  renderConfigDropdown();
+
+  // Initial render — expand first two projects for demo
+  state.expandedProjects.add('sibling-api-service');
+  state.expandedProjects.add('dev-claudius');
+  renderSidebar();
+  renderContent();
+
+  // Uncomment to show onboarding on load:
+  // showOnboarding();
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

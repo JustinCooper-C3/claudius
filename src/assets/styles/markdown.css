@@ -1,0 +1,291 @@
+/* Rendered markdown styles — scoped under .markdown-body to prevent leakage.
+   Used by ChatMessageAssistant to style v-html output from markdown-it. */
+
+.markdown-body {
+  color: var(--text-default);
+  font-family: var(--font-chat);
+  font-size: 14px;
+  line-height: 1.6;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+/* Headings */
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3 {
+  color: var(--text-default);
+  font-family: var(--font-heading);
+  font-weight: 600;
+  line-height: 1.25;
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
+}
+
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  color: var(--text-default);
+  font-family: var(--font-chat);
+  font-weight: 600;
+  line-height: 1.25;
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
+}
+
+.markdown-body h1 {
+  font-size: 1.75em;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--stroke);
+}
+
+.markdown-body h2 {
+  font-size: 1.5em;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--stroke);
+}
+
+.markdown-body h3 {
+  font-size: 1.25em;
+}
+
+.markdown-body h4 {
+  font-size: 1.1em;
+}
+
+.markdown-body h5 {
+  font-size: 1em;
+}
+
+.markdown-body h6 {
+  font-size: 0.9em;
+  color: var(--text-secondary);
+}
+
+/* First child heading should not have top margin */
+.markdown-body > :first-child {
+  margin-top: 0;
+}
+
+/* Paragraphs */
+
+.markdown-body p {
+  color: var(--text-default);
+  line-height: 1.6;
+  margin-top: 0;
+  margin-bottom: 1em;
+}
+
+/* Strong / Emphasis */
+
+.markdown-body strong {
+  font-weight: 600;
+  color: var(--text-default);
+}
+
+.markdown-body em {
+  font-style: italic;
+}
+
+/* Links */
+
+.markdown-body a {
+  color: var(--info);
+  text-decoration: none;
+}
+
+.markdown-body a:hover {
+  text-decoration: underline;
+}
+
+/* Code blocks (fenced: pre > code) */
+
+.markdown-body pre {
+  background-color: var(--surface);
+  border-radius: 6px;
+  padding: 1em;
+  margin-top: 0;
+  margin-bottom: 1em;
+  overflow-x: auto;
+  line-height: 1.4;
+  font-family: var(--font-mono);
+  max-width: round(down, 100%, 1ch);
+}
+
+.markdown-body pre code {
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-default);
+  white-space: pre;
+  word-break: normal;
+  overflow-wrap: normal;
+  font-variant-ligatures: none;
+  text-rendering: optimizeSpeed;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Inline code */
+
+.markdown-body code {
+  background-color: var(--surface-hover);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  padding: 0.2em 0.4em;
+  border-radius: 4px;
+}
+
+/* Shiki-generated code blocks — override inline styles from shiki */
+
+.markdown-body pre.shiki {
+  background-color: var(--surface) !important;
+  font-family: var(--font-mono) !important;
+  border-radius: 6px;
+  padding: 1em;
+  margin-top: 0;
+  margin-bottom: 1em;
+  overflow-x: auto;
+  max-width: round(down, 100%, 1ch);
+}
+
+.markdown-body pre.shiki code {
+  background: none;
+  padding: 0;
+  font-family: var(--font-mono) !important;
+  font-size: 13px;
+  font-variant-ligatures: none;
+  text-rendering: optimizeSpeed;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Box-drawing code blocks — CSS Grid character cell mode */
+
+.markdown-body pre.code-block--box-drawing code {
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+/* Character grid cells — forces every glyph to exactly 1ch width */
+.markdown-body pre.code-block--box-drawing code .cg {
+  display: inline-block;
+  width: 1ch;
+  text-align: center;
+  overflow: hidden;
+}
+
+/* Lists */
+
+.markdown-body ul,
+.markdown-body ol {
+  padding-left: 2em;
+  margin-top: 0;
+  margin-bottom: 1em;
+}
+
+.markdown-body ul {
+  list-style-type: disc;
+}
+
+.markdown-body ol {
+  list-style-type: decimal;
+}
+
+.markdown-body li {
+  margin-bottom: 0.25em;
+}
+
+.markdown-body li > p {
+  margin-bottom: 0.25em;
+}
+
+.markdown-body ul ul,
+.markdown-body ol ol,
+.markdown-body ul ol,
+.markdown-body ol ul {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+/* Tables */
+
+.markdown-body table {
+  width: 100%;
+  border-collapse: collapse;
+  border-spacing: 0;
+  margin-top: 0;
+  margin-bottom: 1em;
+  overflow: auto;
+  display: block;
+}
+
+.markdown-body table th,
+.markdown-body table td {
+  padding: 0.5em 0.75em;
+  border: 1px solid var(--stroke);
+  text-align: left;
+}
+
+.markdown-body table th {
+  font-weight: 600;
+  background-color: var(--surface);
+}
+
+.markdown-body table tr:nth-child(even) {
+  background-color: var(--surface);
+}
+
+/* Blockquotes */
+
+.markdown-body blockquote {
+  margin: 0 0 1em 0;
+  padding: 0.5em 1em;
+  border-left: 4px solid var(--info);
+  color: var(--text-secondary);
+  background: none;
+}
+
+.markdown-body blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/* Horizontal rules */
+
+.markdown-body hr {
+  height: 1px;
+  background-color: var(--stroke);
+  border: none;
+  margin: 1.5em 0;
+}
+
+/* Images */
+
+.markdown-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+/* Task lists (GFM) */
+
+.markdown-body input[type="checkbox"] {
+  margin-right: 0.5em;
+}
+
+/* Definition lists (if markdown-it plugin is used) */
+
+.markdown-body dl {
+  margin-bottom: 1em;
+}
+
+.markdown-body dt {
+  font-weight: 600;
+  margin-top: 0.5em;
+}
+
+.markdown-body dd {
+  margin-left: 1.5em;
+  margin-bottom: 0.25em;
+}

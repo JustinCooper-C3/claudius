@@ -1,0 +1,1602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claudius — Session Lifecycle Playground</title>
+<style>
+/* ===================================================================
+   CSS Custom Properties — matches main.css exactly
+   =================================================================== */
+:root {
+  --color-bg-primary: #0d1117;
+  --color-bg-secondary: #161b22;
+  --color-bg-tertiary: #21262d;
+  --color-text-primary: #c9d1d9;
+  --color-text-secondary: #8b949e;
+  --color-text-muted: #484f58;
+  --color-accent-blue: #58a6ff;
+  --color-accent-green: #3fb950;
+  --color-accent-purple: #d2a8ff;
+  --color-accent-orange: #d29922;
+  --color-accent-red: #f85149;
+  --color-accent-yellow: #d2a34e;
+  --color-accent-teal: #56d364;
+  --color-border: #30363d;
+  --color-user-bubble: #1f3a5f;
+  --color-assistant-bubble: transparent;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Fira Code', 'JetBrains Mono', 'Cascadia Code', monospace;
+  --font-size-base: 0.9rem;
+  --font-size-sm: 0.8rem;
+  --font-size-xs: 0.75rem;
+  --font-size-code: 0.85rem;
+  --line-height-base: 1.5;
+  --line-height-code: 1.4;
+  --content-max-width: 900px;
+  --session-bar-height: 32px;
+  --transition-fast: 150ms ease;
+  --transition-normal: 250ms ease;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  -webkit-font-smoothing: antialiased;
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-primary);
+}
+
+/* ===================================================================
+   Playground chrome — flow tabs at top
+   =================================================================== */
+.playground {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.flow-tabs {
+  display: flex;
+  gap: 0;
+  background: var(--color-bg-secondary);
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.flow-tab {
+  padding: 10px 18px;
+  font-size: var(--font-size-sm);
+  font-family: var(--font-sans);
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+.flow-tab:hover {
+  color: var(--color-text-primary);
+}
+.flow-tab.active {
+  color: var(--color-accent-blue);
+  border-bottom-color: var(--color-accent-blue);
+}
+
+.flow-panel {
+  display: none;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+}
+.flow-panel.active {
+  display: flex;
+}
+
+/* ===================================================================
+   App layout (mimics real Claudius layout)
+   =================================================================== */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* Chat thread */
+.chat-thread {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 1rem 1.5rem;
+}
+.chat-thread__content {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+}
+
+/* User message */
+.chat-message-user {
+  display: flex;
+  justify-content: flex-start;
+  padding: 0.5rem 0;
+}
+.chat-message-user__bubble {
+  background: var(--color-user-bubble);
+  border-left: 3px solid var(--color-accent-blue);
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  max-width: 100%;
+}
+.chat-message-user__text {
+  margin: 0; padding: 0;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  background: none; border: none;
+}
+
+/* Assistant message */
+.chat-message-assistant {
+  padding: 0.5rem 0;
+}
+.chat-message-assistant p {
+  margin: 0.4em 0;
+  color: var(--color-text-primary);
+}
+.chat-message-assistant h3 {
+  color: var(--color-text-primary);
+  font-size: 1rem;
+  margin: 0.8em 0 0.3em;
+}
+.chat-message-assistant code {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-code);
+  background: var(--color-bg-tertiary);
+  padding: 0.15em 0.4em;
+  border-radius: 3px;
+  color: var(--color-accent-blue);
+}
+.chat-message-assistant pre {
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  margin: 0.5rem 0;
+}
+.chat-message-assistant pre code {
+  background: none;
+  padding: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-code);
+  line-height: var(--line-height-code);
+}
+.chat-message-assistant ul, .chat-message-assistant ol {
+  padding-left: 1.5em;
+  margin: 0.4em 0;
+}
+.chat-message-assistant li {
+  margin: 0.15em 0;
+}
+
+/* Completed block (token summary) */
+.completed-block {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  margin-top: 0.25rem;
+  border-top: 1px solid var(--color-border);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+.completed-block__item {
+  display: inline-flex;
+  align-items: center;
+}
+.completed-block__item::before {
+  content: '';
+  display: inline-block;
+  width: 4px; height: 4px;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+  margin-right: 0.375rem;
+}
+.completed-block__item:first-child::before { display: none; }
+
+/* Streaming cursor */
+.streaming-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  background: var(--color-accent-blue);
+  animation: blink 0.8s step-end infinite;
+  vertical-align: text-bottom;
+  margin-left: 2px;
+}
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+/* ===================================================================
+   Thinking block (collapsible, purple accent)
+   =================================================================== */
+.detail-block-thinking {
+  margin: 0.5rem 0;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-secondary);
+  overflow: hidden;
+}
+.detail-block-thinking summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+  user-select: none;
+  font-size: var(--font-size-sm);
+  color: var(--color-accent-purple);
+  list-style: none;
+}
+.detail-block-thinking summary::-webkit-details-marker { display: none; }
+.detail-block-thinking .tri {
+  display: inline-block;
+  width: 0; height: 0;
+  border-left: 5px solid var(--color-accent-purple);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform var(--transition-fast);
+  flex-shrink: 0;
+}
+.detail-block-thinking[open] .tri { transform: rotate(90deg); }
+.detail-block-thinking .label { font-weight: 500; }
+.detail-block-thinking .content {
+  margin: 0; padding: 0.75rem;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-code);
+  font-style: italic;
+  line-height: var(--line-height-code);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ===================================================================
+   Tool use block (collapsible, orange accent)
+   =================================================================== */
+.detail-block-tool-use {
+  margin: 0.5rem 0;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-secondary);
+  overflow: hidden;
+}
+.detail-block-tool-use summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+  user-select: none;
+  font-size: var(--font-size-sm);
+  color: var(--color-accent-orange);
+  list-style: none;
+}
+.detail-block-tool-use summary::-webkit-details-marker { display: none; }
+.detail-block-tool-use .tri {
+  display: inline-block;
+  width: 0; height: 0;
+  border-left: 5px solid var(--color-accent-orange);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform var(--transition-fast);
+  flex-shrink: 0;
+}
+.detail-block-tool-use[open] .tri { transform: rotate(90deg); }
+.detail-block-tool-use .tool-label {
+  font-weight: 600;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-base);
+}
+.detail-block-tool-use .tool-status {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  margin-left: auto;
+}
+.detail-block-tool-use .body {
+  border-top: 1px solid var(--color-border);
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.detail-block-tool-use .section-label {
+  display: block;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.25rem;
+}
+.detail-block-tool-use .tool-code {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--color-bg-primary);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-code);
+  line-height: var(--line-height-code);
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ===================================================================
+   Session bar (bottom status strip)
+   =================================================================== */
+.session-bar {
+  height: var(--session-bar-height);
+  min-height: var(--session-bar-height);
+  background-color: var(--color-bg-secondary);
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  user-select: none;
+  flex-shrink: 0;
+}
+.session-bar__content {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  overflow: hidden;
+}
+.session-bar__status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.session-bar__dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.session-bar__dot--green { background: var(--color-accent-green); }
+.session-bar__dot--green.pulse { animation: pulse 1.5s ease-in-out infinite; }
+.session-bar__dot--orange { background: var(--color-accent-orange); }
+.session-bar__dot--red { background: var(--color-accent-red); }
+.session-bar__dot--white { background: #8b949e; }
+.session-bar__dot--stale { background: var(--color-text-muted); }
+.session-bar__item {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.session-bar__session-id {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+.session-bar__session-id:hover {
+  color: var(--color-accent-blue);
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+/* ===================================================================
+   Chat input
+   =================================================================== */
+.chat-input {
+  padding: 0.75rem 1rem;
+  background-color: var(--color-bg-primary);
+  border-top: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+.chat-input--disabled { opacity: 0.7; }
+.chat-input__container {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  background-color: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 0.5rem;
+}
+.chat-input__textarea {
+  flex: 1;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  min-height: 40px;
+  max-height: 200px;
+  overflow-y: auto;
+  padding: 0.25rem 0.5rem;
+}
+.chat-input__textarea::placeholder { color: var(--color-text-muted); }
+.chat-input__textarea:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.chat-input__actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding-bottom: 0.25rem;
+}
+.chat-input__btn {
+  border: none;
+  border-radius: 6px;
+  padding: 0.4rem 1rem;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), opacity var(--transition-fast);
+  white-space: nowrap;
+}
+.chat-input__btn--send {
+  background-color: var(--color-accent-blue);
+  color: #fff;
+}
+.chat-input__btn--send:hover:not(:disabled) { background-color: #4c9aed; }
+.chat-input__btn--send:disabled { opacity: 0.4; cursor: not-allowed; }
+.chat-input__btn--cancel {
+  background-color: var(--color-accent-red);
+  color: #fff;
+}
+.chat-input__btn--cancel:hover { background-color: #e04038; }
+.chat-input__btn--stop {
+  background-color: var(--color-accent-orange);
+  color: #fff;
+}
+.chat-input__hint {
+  display: block;
+  max-width: var(--content-max-width);
+  margin: 0.25rem auto 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  text-align: right;
+}
+
+/* Config badge on input */
+.chat-input__config-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  padding: 2px 8px;
+  background: var(--color-bg-tertiary);
+  border-radius: 4px;
+  flex-shrink: 0;
+  margin-bottom: 0.25rem;
+}
+
+/* ===================================================================
+   Empty state
+   =================================================================== */
+.empty-state {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+  font-size: 1rem;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.empty-state__hint {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/* ===================================================================
+   Config picker modal
+   =================================================================== */
+.config-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  animation: fadeIn 0.15s ease;
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.config-modal {
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 1.5rem;
+  min-width: 380px;
+  max-width: 480px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4);
+}
+.config-modal h3 {
+  margin-bottom: 1rem;
+  font-size: 1rem;
+  color: var(--color-text-primary);
+}
+.config-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  cursor: pointer;
+  margin-bottom: 8px;
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+.config-option:hover {
+  border-color: var(--color-accent-blue);
+  background: rgba(88, 166, 255, 0.06);
+}
+.config-option__radio {
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--color-border);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.config-option__radio--selected {
+  border-color: var(--color-accent-blue);
+}
+.config-option__radio--selected::after {
+  content: '';
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent-blue);
+}
+.config-option__info { flex: 1; }
+.config-option__name {
+  font-size: var(--font-size-base);
+  color: var(--color-text-primary);
+  font-weight: 500;
+}
+.config-option__detail {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  margin-top: 2px;
+}
+.config-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 1rem;
+}
+.config-modal__btn {
+  padding: 6px 16px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+.config-modal__btn--cancel {
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+.config-modal__btn--cancel:hover {
+  background: var(--color-bg-tertiary);
+}
+.config-modal__btn--confirm {
+  background: var(--color-accent-blue);
+  color: #fff;
+  border-color: var(--color-accent-blue);
+}
+.config-modal__btn--confirm:hover {
+  background: #4c9aed;
+}
+
+/* ===================================================================
+   Fork confirmation dialog
+   =================================================================== */
+.fork-dialog {
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 1.5rem;
+  min-width: 380px;
+  max-width: 440px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4);
+}
+.fork-dialog h3 { margin-bottom: 0.5rem; color: var(--color-text-primary); font-size: 1rem; }
+.fork-dialog p { color: var(--color-text-secondary); font-size: var(--font-size-sm); margin-bottom: 1rem; line-height: 1.5; }
+.fork-dialog .fork-source {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-code);
+  color: var(--color-accent-purple);
+  background: var(--color-bg-tertiary);
+  padding: 8px 12px;
+  border-radius: 6px;
+  margin-bottom: 1rem;
+}
+
+/* ===================================================================
+   Session state indicators strip (Flow 5)
+   =================================================================== */
+.session-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 1rem;
+  max-width: 600px;
+  margin: 0 auto;
+}
+.session-strip-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+.session-strip-item:hover {
+  border-color: var(--color-accent-blue);
+  background: rgba(88, 166, 255, 0.04);
+}
+.session-strip-item__dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.session-strip-item__info { flex: 1; }
+.session-strip-item__title {
+  font-size: var(--font-size-base);
+  color: var(--color-text-primary);
+}
+.session-strip-item__meta {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  margin-top: 2px;
+}
+.session-strip-item__state {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Loading spinner */
+.spinner {
+  display: inline-block;
+  width: 14px; height: 14px;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-accent-blue);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Status text in session bar */
+.status-text--preview { color: var(--color-accent-orange); }
+.status-text--running { color: var(--color-accent-green); }
+.status-text--resuming { color: var(--color-accent-blue); }
+.status-text--forked { color: var(--color-accent-purple); }
+
+/* Step controls */
+.step-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--color-bg-tertiary);
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+.step-btn {
+  padding: 5px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+.step-btn:hover {
+  border-color: var(--color-accent-blue);
+  background: var(--color-bg-tertiary);
+}
+.step-btn.active {
+  background: var(--color-accent-blue);
+  border-color: var(--color-accent-blue);
+  color: #fff;
+}
+.step-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.step-label {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  margin-left: auto;
+}
+
+/* Context menu (for fork) */
+.context-menu {
+  position: absolute;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 4px 0;
+  min-width: 180px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  z-index: 200;
+}
+.context-menu__item {
+  display: block;
+  width: 100%;
+  padding: 8px 14px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+.context-menu__item:hover {
+  background: var(--color-bg-tertiary);
+}
+.context-menu__divider {
+  height: 1px;
+  background: var(--color-border);
+  margin: 4px 0;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--color-bg-tertiary);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--color-text-muted); }
+
+/* System message */
+.chat-message-system {
+  padding: 0.5rem 0;
+  text-align: center;
+}
+.chat-message-system__text {
+  display: inline-block;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  background: var(--color-bg-tertiary);
+  padding: 4px 12px;
+  border-radius: 12px;
+}
+
+/* Copied toast */
+.toast {
+  position: fixed;
+  bottom: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+  padding: 6px 16px;
+  border-radius: 6px;
+  font-size: var(--font-size-sm);
+  z-index: 500;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="playground" id="app">
+  <!-- Flow Tabs -->
+  <div class="flow-tabs">
+    <button class="flow-tab active" onclick="switchFlow(0)">1. Preview / Resume / Chat</button>
+    <button class="flow-tab" onclick="switchFlow(1)">2. New Session + Config</button>
+    <button class="flow-tab" onclick="switchFlow(2)">3. Fork Session</button>
+    <button class="flow-tab" onclick="switchFlow(3)">4. Connect Running</button>
+    <button class="flow-tab" onclick="switchFlow(4)">5. State Indicators</button>
+  </div>
+
+  <!-- ============================================================
+       FLOW 1: Preview -> Resume -> Chat
+       ============================================================ -->
+  <div class="flow-panel active" id="flow-0">
+    <div class="step-controls">
+      <button class="step-btn active" onclick="f1Step(0)">Preview</button>
+      <button class="step-btn" onclick="f1Step(1)">Type Message</button>
+      <button class="step-btn" onclick="f1Step(2)">Resuming...</button>
+      <button class="step-btn" onclick="f1Step(3)">Streaming</button>
+      <button class="step-btn" onclick="f1Step(4)">Complete</button>
+      <span class="step-label" id="f1-step-label">Read-only session preview</span>
+    </div>
+    <div class="app-shell">
+      <div class="chat-thread" id="f1-thread">
+        <div class="chat-thread__content" id="f1-messages"></div>
+      </div>
+      <div class="session-bar" id="f1-session-bar">
+        <div class="session-bar__content">
+          <span class="session-bar__status" id="f1-status"></span>
+          <span class="session-bar__item" id="f1-model"></span>
+          <span class="session-bar__item" id="f1-tokens"></span>
+          <span class="session-bar__item" id="f1-duration"></span>
+          <span class="session-bar__session-id" id="f1-sid" title="Click to copy" onclick="copyToClipboard('a3f8c1d2-9e7b-4a6f-b5c3-2d1e0f9a8b7c')">a3f8c1d2...8b7c</span>
+        </div>
+      </div>
+      <div class="chat-input" id="f1-input-area"></div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       FLOW 2: New Session with Config Selection
+       ============================================================ -->
+  <div class="flow-panel" id="flow-1">
+    <div class="step-controls">
+      <button class="step-btn active" onclick="f2Step(0)">New Session</button>
+      <button class="step-btn" onclick="f2Step(1)">Pick Config</button>
+      <button class="step-btn" onclick="f2Step(2)">Empty Chat</button>
+      <button class="step-btn" onclick="f2Step(3)">Type & Send</button>
+      <button class="step-btn" onclick="f2Step(4)">Streaming</button>
+      <span class="step-label" id="f2-step-label">Click "New Session" on a multi-config project</span>
+    </div>
+    <div class="app-shell">
+      <div id="f2-content" style="flex:1;display:flex;flex-direction:column;overflow:hidden;"></div>
+      <div class="session-bar" id="f2-session-bar">
+        <div class="session-bar__content">
+          <span class="session-bar__status" id="f2-status"></span>
+          <span class="session-bar__item" id="f2-model"></span>
+          <span class="session-bar__item" id="f2-tokens"></span>
+          <span class="session-bar__item" id="f2-config-badge"></span>
+        </div>
+      </div>
+      <div id="f2-input-area"></div>
+    </div>
+    <div id="f2-modal-container"></div>
+  </div>
+
+  <!-- ============================================================
+       FLOW 3: Fork Session
+       ============================================================ -->
+  <div class="flow-panel" id="flow-2">
+    <div class="step-controls">
+      <button class="step-btn active" onclick="f3Step(0)">View Session</button>
+      <button class="step-btn" onclick="f3Step(1)">Right-Click</button>
+      <button class="step-btn" onclick="f3Step(2)">Confirm Fork</button>
+      <button class="step-btn" onclick="f3Step(3)">Forked Chat</button>
+      <span class="step-label" id="f3-step-label">Viewing a session preview</span>
+    </div>
+    <div class="app-shell" style="position:relative;">
+      <div class="chat-thread" id="f3-thread">
+        <div class="chat-thread__content" id="f3-messages"></div>
+      </div>
+      <div class="session-bar" id="f3-session-bar">
+        <div class="session-bar__content">
+          <span class="session-bar__status" id="f3-status"></span>
+          <span class="session-bar__item" id="f3-model"></span>
+          <span class="session-bar__item" id="f3-info"></span>
+          <span class="session-bar__session-id" id="f3-sid"></span>
+        </div>
+      </div>
+      <div id="f3-input-area"></div>
+      <div id="f3-context-menu"></div>
+      <div id="f3-modal-container"></div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       FLOW 4: Connect to Running Session
+       ============================================================ -->
+  <div class="flow-panel" id="flow-3">
+    <div class="step-controls">
+      <button class="step-btn active" onclick="f4Step(0)">Session List</button>
+      <button class="step-btn" onclick="f4Step(1)">Click Running</button>
+      <button class="step-btn" onclick="f4Step(2)">Live Stream</button>
+      <button class="step-btn" onclick="f4Step(3)">Send Message</button>
+      <span class="step-label" id="f4-step-label">Session list with running indicator</span>
+    </div>
+    <div class="app-shell">
+      <div id="f4-content" style="flex:1;overflow-y:auto;"></div>
+      <div class="session-bar" id="f4-session-bar">
+        <div class="session-bar__content">
+          <span class="session-bar__status" id="f4-status"></span>
+          <span class="session-bar__item" id="f4-model"></span>
+          <span class="session-bar__item" id="f4-tokens"></span>
+          <span class="session-bar__session-id" id="f4-sid"></span>
+        </div>
+      </div>
+      <div id="f4-input-area"></div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       FLOW 5: Session State Indicators
+       ============================================================ -->
+  <div class="flow-panel" id="flow-4">
+    <div class="step-controls">
+      <span class="step-label" style="margin-left:0;">All session states at a glance — click any to see description</span>
+    </div>
+    <div class="app-shell">
+      <div style="flex:1;overflow-y:auto;padding:1.5rem;">
+        <div class="session-strip" id="f5-strip"></div>
+        <div id="f5-detail" style="max-width:600px;margin:1rem auto;padding:1rem;background:var(--color-bg-secondary);border:1px solid var(--color-border);border-radius:8px;display:none;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">Copied!</div>
+
+<script>
+/* ===================================================================
+   Tab switching
+   =================================================================== */
+let currentFlow = 0;
+function switchFlow(idx) {
+  document.querySelectorAll('.flow-tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  document.querySelectorAll('.flow-panel').forEach((p, i) => p.classList.toggle('active', i === idx));
+  currentFlow = idx;
+}
+
+function copyToClipboard(text) {
+  navigator.clipboard?.writeText(text);
+  const t = document.getElementById('toast');
+  t.textContent = 'Copied: ' + text;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1500);
+}
+
+/* ===================================================================
+   HTML builders
+   =================================================================== */
+function userBubble(text) {
+  return `<div class="chat-message-user"><div class="chat-message-user__bubble"><pre class="chat-message-user__text">${esc(text)}</pre></div></div>`;
+}
+
+function assistantMsg(html) {
+  return `<div class="chat-message-assistant">${html}</div>`;
+}
+
+function thinkingBlock(content, open = false) {
+  return `<details class="detail-block-thinking"${open ? ' open' : ''}>
+    <summary><span class="tri"></span><span class="label">Thinking...</span></summary>
+    <pre class="content">${esc(content)}</pre>
+  </details>`;
+}
+
+function toolUseBlock(name, status, input, result, open = false) {
+  return `<details class="detail-block-tool-use"${open ? ' open' : ''}>
+    <summary><span class="tri"></span><span class="tool-label">${esc(name)}</span><span class="tool-status">${esc(status)}</span></summary>
+    <div class="body">
+      <div><span class="section-label">Input</span><pre class="tool-code">${esc(JSON.stringify(input, null, 2))}</pre></div>
+      ${result !== null ? `<div><span class="section-label">Result</span><pre class="tool-code">${esc(typeof result === 'string' ? result : JSON.stringify(result, null, 2))}</pre></div>` : ''}
+    </div>
+  </details>`;
+}
+
+function completedBlock(inputTk, outputTk, duration, turns) {
+  let items = '';
+  items += `<span class="completed-block__item">${fmtTokens(inputTk)} in / ${fmtTokens(outputTk)} out</span>`;
+  items += `<span class="completed-block__item">${duration}</span>`;
+  if (turns) items += `<span class="completed-block__item">${turns} turn${turns===1?'':'s'}</span>`;
+  return `<div class="completed-block">${items}</div>`;
+}
+
+function systemMsg(text) {
+  return `<div class="chat-message-system"><span class="chat-message-system__text">${esc(text)}</span></div>`;
+}
+
+function sessionBarHTML(dot, label, opts = {}) {
+  const dotClass = dot === 'green-pulse' ? 'session-bar__dot--green pulse'
+    : dot === 'green' ? 'session-bar__dot--green'
+    : dot === 'orange' ? 'session-bar__dot--orange'
+    : dot === 'red' ? 'session-bar__dot--red'
+    : dot === 'white' ? 'session-bar__dot--white'
+    : 'session-bar__dot--stale';
+  const statusClass = opts.statusClass || '';
+  let html = `<span class="session-bar__status"><span class="session-bar__dot ${dotClass}"></span><span class="${statusClass}">${esc(label)}</span></span>`;
+  if (opts.model) html += `<span class="session-bar__item">${esc(opts.model)}</span>`;
+  if (opts.tokens) html += `<span class="session-bar__item">${esc(opts.tokens)}</span>`;
+  if (opts.duration) html += `<span class="session-bar__item">${esc(opts.duration)}</span>`;
+  if (opts.extra) html += opts.extra;
+  if (opts.sid) html += `<span class="session-bar__session-id" onclick="copyToClipboard('${opts.sidFull || opts.sid}')" title="Click to copy">${esc(opts.sid)}</span>`;
+  return html;
+}
+
+function chatInputHTML(opts = {}) {
+  const disabled = opts.disabled ? 'disabled' : '';
+  const placeholder = opts.placeholder || 'Type your message...';
+  const showCancel = opts.showCancel;
+  const showStop = opts.showStop;
+  const configBadge = opts.configBadge || '';
+  let actions = '';
+  if (showStop) {
+    actions = `<button class="chat-input__btn chat-input__btn--stop" onclick="${opts.onStop || ''}">Stop</button>`;
+  } else if (showCancel) {
+    actions = `<button class="chat-input__btn chat-input__btn--cancel" onclick="${opts.onCancel || ''}">Cancel</button>`;
+  } else {
+    actions = `<button class="chat-input__btn chat-input__btn--send" ${disabled} onclick="${opts.onSend || ''}">Send</button>`;
+  }
+  return `<div class="chat-input${opts.disabled ? ' chat-input--disabled' : ''}">
+    <div class="chat-input__container">
+      ${configBadge ? `<span class="chat-input__config-badge">${configBadge}</span>` : ''}
+      <textarea class="chat-input__textarea" ${disabled} placeholder="${esc(placeholder)}" rows="1">${esc(opts.value || '')}</textarea>
+      <div class="chat-input__actions">${actions}</div>
+    </div>
+    <span class="chat-input__hint">Ctrl+Enter to send</span>
+  </div>`;
+}
+
+function esc(s) { const d = document.createElement('div'); d.textContent = String(s); return d.innerHTML; }
+function fmtTokens(n) { return n >= 1000 ? (n/1000).toFixed(1)+'k' : String(n); }
+
+/* ===================================================================
+   Mock data
+   =================================================================== */
+const MOCK_HISTORY = [
+  { role: 'user', text: 'Can you help me refactor the authentication module to use JWT tokens instead of session cookies?' },
+  { role: 'assistant', html: `
+    ${thinkingBlock('The user wants to migrate from session-based auth to JWT. I need to consider:\n1. Current session storage mechanism\n2. Token generation and validation\n3. Refresh token strategy\n4. Migration path for existing sessions')}
+    <p>Sure! Let me look at your current auth implementation first.</p>
+    ${toolUseBlock('Read', 'src/auth/session.rs', { file_path: 'src/auth/session.rs' }, '// Session-based auth implementation\npub struct SessionAuth {\n    store: Arc<dyn SessionStore>,\n    ...\n}')}
+    <h3>Migration Plan</h3>
+    <p>Here's what I'd recommend for the JWT migration:</p>
+    <ul>
+      <li>Replace <code>SessionAuth</code> with a new <code>JwtAuth</code> struct</li>
+      <li>Add <code>jsonwebtoken</code> crate for token generation/validation</li>
+      <li>Implement refresh token rotation with a 7-day expiry</li>
+      <li>Keep session cookies as a fallback during the migration window</li>
+    </ul>
+    <pre><code>// New JWT auth structure
+pub struct JwtAuth {
+    secret: Vec&lt;u8&gt;,
+    issuer: String,
+    access_ttl: Duration,
+    refresh_ttl: Duration,
+}</code></pre>
+    <p>Want me to start implementing this?</p>
+    ${completedBlock(12450, 3280, '8.2s', 3)}
+  ` },
+  { role: 'user', text: 'Yes, start with the JwtAuth struct and the token generation. Keep the existing session module intact for now.' },
+  { role: 'assistant', html: `
+    ${thinkingBlock('User confirmed. I should:\n1. Create the new JwtAuth module\n2. Implement token generation\n3. Not touch existing session code yet')}
+    ${toolUseBlock('Write', 'src/auth/jwt.rs', { file_path: 'src/auth/jwt.rs', content: '...(148 lines)' }, null)}
+    ${toolUseBlock('Edit', 'src/auth/mod.rs', { file_path: 'src/auth/mod.rs', old_string: 'pub mod session;', new_string: 'pub mod session;\npub mod jwt;' }, 'OK')}
+    <p>Done! I've created <code>src/auth/jwt.rs</code> with:</p>
+    <ul>
+      <li><code>JwtAuth::new()</code> constructor with configurable TTLs</li>
+      <li><code>generate_access_token()</code> using HS256</li>
+      <li><code>generate_refresh_token()</code> with 7-day expiry</li>
+      <li><code>validate_token()</code> with proper error handling</li>
+    </ul>
+    ${completedBlock(18920, 5640, '12.1s', 4)}
+  ` }
+];
+
+/* ===================================================================
+   FLOW 1: Preview -> Resume -> Chat
+   =================================================================== */
+let f1CurrentStep = 0;
+
+function f1Step(step) {
+  f1CurrentStep = step;
+  document.querySelectorAll('#flow-0 .step-btn').forEach((b, i) => b.classList.toggle('active', i === step));
+  const msgEl = document.getElementById('f1-messages');
+  const barEl = document.getElementById('f1-session-bar').querySelector('.session-bar__content');
+  const inputEl = document.getElementById('f1-input-area');
+  const label = document.getElementById('f1-step-label');
+  const thread = document.getElementById('f1-thread');
+
+  // History messages always shown
+  let msgs = '';
+  MOCK_HISTORY.forEach(m => {
+    msgs += m.role === 'user' ? userBubble(m.text) : assistantMsg(m.html);
+  });
+
+  switch (step) {
+    case 0: // Preview
+      label.textContent = 'Read-only session preview';
+      msgEl.innerHTML = msgs;
+      barEl.innerHTML = sessionBarHTML('orange', 'Preview — send a message to resume', {
+        statusClass: 'status-text--preview',
+        model: 'claude-sonnet-4-6',
+        sid: 'a3f8c1d2...8b7c', sidFull: 'a3f8c1d2-9e7b-4a6f-b5c3-2d1e0f9a8b7c'
+      });
+      inputEl.innerHTML = chatInputHTML({ placeholder: 'Send a message to resume this session...', onSend: 'f1Step(1)' });
+      break;
+
+    case 1: // User types
+      label.textContent = 'User types a message and hits Ctrl+Enter';
+      msgEl.innerHTML = msgs;
+      barEl.innerHTML = sessionBarHTML('orange', 'Preview — send a message to resume', {
+        statusClass: 'status-text--preview',
+        model: 'claude-sonnet-4-6',
+        sid: 'a3f8c1d2...8b7c', sidFull: 'a3f8c1d2-9e7b-4a6f-b5c3-2d1e0f9a8b7c'
+      });
+      inputEl.innerHTML = chatInputHTML({ value: 'Now add middleware that validates the JWT on every request', onSend: 'f1Step(2)' });
+      break;
+
+    case 2: // Resuming
+      label.textContent = 'Loading spinner, resuming session...';
+      msgs += userBubble('Now add middleware that validates the JWT on every request');
+      msgEl.innerHTML = msgs;
+      barEl.innerHTML = sessionBarHTML('green-pulse', '', {
+        statusClass: 'status-text--resuming',
+        model: 'claude-sonnet-4-6',
+        sid: 'a3f8c1d2...8b7c', sidFull: 'a3f8c1d2-9e7b-4a6f-b5c3-2d1e0f9a8b7c',
+        extra: `<span class="session-bar__item"><span class="spinner"></span> Resuming session...</span>`
+      });
+      inputEl.innerHTML = chatInputHTML({ disabled: true, placeholder: 'Resuming session...', showCancel: true, onCancel: 'f1Step(0)' });
+      break;
+
+    case 3: // Streaming
+      label.textContent = 'Live streaming response with thinking + tool use';
+      msgs += userBubble('Now add middleware that validates the JWT on every request');
+      msgs += assistantMsg(`
+        ${thinkingBlock('I need to create an Axum middleware that:\n1. Extracts the Authorization header\n2. Validates the JWT\n3. Injects the claims into request extensions\n4. Returns 401 for invalid tokens', true)}
+        ${toolUseBlock('Read', 'src/main.rs', { file_path: 'src/main.rs' }, '// Application setup\nfn main() {\n    let app = Router::new()\n        .route("/api/users", get(list_users))\n        ...\n}')}
+        <p>I'll create the JWT validation middleware. This will extract the <code>Bearer</code> token from the <code>Authorization</code> header and validate it on every request<span class="streaming-cursor"></span></p>
+      `);
+      msgEl.innerHTML = msgs;
+      barEl.innerHTML = sessionBarHTML('green-pulse', 'Running', {
+        statusClass: 'status-text--running',
+        model: 'claude-sonnet-4-6',
+        tokens: '31.4k / 8.9k tokens',
+        duration: '6.3s',
+        sid: 'a3f8c1d2...8b7c', sidFull: 'a3f8c1d2-9e7b-4a6f-b5c3-2d1e0f9a8b7c'
+      });
+      inputEl.innerHTML = chatInputHTML({ disabled: true, placeholder: 'Waiting for response...', showStop: true, onStop: 'f1Step(4)' });
+      break;
+
+    case 4: // Complete
+      label.textContent = 'Response complete, ready for next message';
+      msgs += userBubble('Now add middleware that validates the JWT on every request');
+      msgs += assistantMsg(`
+        ${thinkingBlock('I need to create an Axum middleware that:\n1. Extracts the Authorization header\n2. Validates the JWT\n3. Injects the claims into request extensions\n4. Returns 401 for invalid tokens')}
+        ${toolUseBlock('Read', 'src/main.rs', { file_path: 'src/main.rs' }, '// Application setup\nfn main() {\n    let app = Router::new()\n        .route("/api/users", get(list_users))\n        ...\n}')}
+        ${toolUseBlock('Write', 'src/middleware/auth.rs', { file_path: 'src/middleware/auth.rs', content: '...(67 lines)' }, null)}
+        ${toolUseBlock('Edit', 'src/main.rs', { file_path: 'src/main.rs', old_string: '.route("/api/users"', new_string: '.layer(from_fn(jwt_auth_middleware))\n        .route("/api/users"' }, 'OK')}
+        <p>Done! I've created the JWT middleware at <code>src/middleware/auth.rs</code>. It:</p>
+        <ul>
+          <li>Extracts the <code>Bearer</code> token from the <code>Authorization</code> header</li>
+          <li>Validates it using your <code>JwtAuth</code> struct</li>
+          <li>Injects <code>Claims</code> into request extensions for downstream handlers</li>
+          <li>Returns <code>401 Unauthorized</code> with a JSON error body on failure</li>
+        </ul>
+        <p>The middleware is now applied to all routes via <code>.layer()</code>. You can exclude specific routes (like login) by reordering the router.</p>
+        ${completedBlock(38200, 12840, '18.7s', 5)}
+      `);
+      msgEl.innerHTML = msgs;
+      barEl.innerHTML = sessionBarHTML('green', 'Idle', {
+        model: 'claude-sonnet-4-6',
+        tokens: '38.2k / 12.8k tokens',
+        duration: '18.7s',
+        sid: 'a3f8c1d2...8b7c', sidFull: 'a3f8c1d2-9e7b-4a6f-b5c3-2d1e0f9a8b7c'
+      });
+      inputEl.innerHTML = chatInputHTML({ placeholder: 'Type your message...', onSend: '' });
+      break;
+  }
+  thread.scrollTop = thread.scrollHeight;
+}
+
+/* ===================================================================
+   FLOW 2: New Session with Config Selection
+   =================================================================== */
+let f2CurrentStep = 0;
+
+function f2Step(step) {
+  f2CurrentStep = step;
+  document.querySelectorAll('#flow-1 .step-btn').forEach((b, i) => b.classList.toggle('active', i === step));
+  const content = document.getElementById('f2-content');
+  const barEl = document.getElementById('f2-session-bar').querySelector('.session-bar__content');
+  const inputEl = document.getElementById('f2-input-area');
+  const label = document.getElementById('f2-step-label');
+  const modal = document.getElementById('f2-modal-container');
+  modal.innerHTML = '';
+
+  switch (step) {
+    case 0: // New Session clicked
+      label.textContent = 'User clicks "New Session" — project has 2 configs';
+      content.innerHTML = `<div class="empty-state"><div style="font-size:1.5rem;margin-bottom:0.5rem;">Claudius</div><div class="empty-state__hint">Select a project to begin, or press Ctrl+N for a new session</div></div>`;
+      barEl.innerHTML = sessionBarHTML('white', 'No session');
+      inputEl.innerHTML = '';
+      // Auto-advance to show modal
+      setTimeout(() => { if (f2CurrentStep === 0) f2Step(1); }, 800);
+      break;
+
+    case 1: // Config picker
+      label.textContent = 'Config picker: choose which identity to use';
+      content.innerHTML = `<div class="empty-state"><div style="font-size:1.5rem;margin-bottom:0.5rem;">Claudius</div><div class="empty-state__hint">Choose a configuration to start your session</div></div>`;
+      barEl.innerHTML = sessionBarHTML('white', 'Selecting config...');
+      inputEl.innerHTML = '';
+      modal.innerHTML = `
+        <div class="config-modal-overlay" onclick="if(event.target===this)f2Step(0)">
+          <div class="config-modal">
+            <h3>Select Configuration</h3>
+            <div class="config-option" onclick="f2SelectConfig(0)" id="f2-cfg-0">
+              <div class="config-option__radio config-option__radio--selected" id="f2-radio-0"></div>
+              <div class="config-option__info">
+                <div class="config-option__name">Default</div>
+                <div class="config-option__detail">personal@example.com &mdash; ~/.claude/</div>
+              </div>
+            </div>
+            <div class="config-option" onclick="f2SelectConfig(1)" id="f2-cfg-1">
+              <div class="config-option__radio" id="f2-radio-1"></div>
+              <div class="config-option__info">
+                <div class="config-option__name">Work</div>
+                <div class="config-option__detail">dev@example.com &mdash; ~/.claude-Development-claudius/</div>
+              </div>
+            </div>
+            <div class="config-modal__actions">
+              <button class="config-modal__btn config-modal__btn--cancel" onclick="f2Step(0)">Cancel</button>
+              <button class="config-modal__btn config-modal__btn--confirm" onclick="f2Step(2)">Continue</button>
+            </div>
+          </div>
+        </div>`;
+      break;
+
+    case 2: // Empty chat
+      label.textContent = 'Empty chat state, ready to start';
+      content.innerHTML = `<div class="empty-state"><div style="font-size:1.2rem;">Send a message to start</div><div class="empty-state__hint">Using Work config (dev@example.com)</div></div>`;
+      barEl.innerHTML = sessionBarHTML('white', 'Ready', {
+        extra: `<span class="session-bar__item" style="color:var(--color-accent-purple);">Work</span>`
+      });
+      inputEl.innerHTML = chatInputHTML({ placeholder: 'Type your message...', configBadge: 'Work', onSend: 'f2Step(3)' });
+      break;
+
+    case 3: // User types
+      label.textContent = 'User types and sends a message';
+      content.innerHTML = `<div class="empty-state"><div style="font-size:1.2rem;">Send a message to start</div><div class="empty-state__hint">Using Work config (dev@example.com)</div></div>`;
+      barEl.innerHTML = sessionBarHTML('white', 'Ready', {
+        extra: `<span class="session-bar__item" style="color:var(--color-accent-purple);">Work</span>`
+      });
+      inputEl.innerHTML = chatInputHTML({ value: 'Set up a new Rust project with Axum, SQLite, and proper error handling', configBadge: 'Work', onSend: 'f2Step(4)' });
+      break;
+
+    case 4: // Streaming
+      label.textContent = 'Session started, streaming response';
+      const thread = `<div class="chat-thread"><div class="chat-thread__content">
+        ${userBubble('Set up a new Rust project with Axum, SQLite, and proper error handling')}
+        ${assistantMsg(`
+          ${thinkingBlock('New project setup. I should:\n1. Initialize cargo project\n2. Add dependencies\n3. Set up the project structure\n4. Create error types', true)}
+          <p>I'll set up a clean Rust project structure for you. Let me start with the <code>Cargo.toml</code> and the core modules<span class="streaming-cursor"></span></p>
+        `)}
+      </div></div>`;
+      content.innerHTML = thread;
+      barEl.innerHTML = sessionBarHTML('green-pulse', 'Running', {
+        statusClass: 'status-text--running',
+        model: 'claude-sonnet-4-6',
+        tokens: '2.1k / 0.8k tokens',
+        extra: `<span class="session-bar__item" style="color:var(--color-accent-purple);">Work</span>`
+      });
+      inputEl.innerHTML = chatInputHTML({ disabled: true, placeholder: 'Waiting for response...', showStop: true, configBadge: 'Work' });
+      break;
+  }
+}
+
+let f2SelectedConfig = 0;
+function f2SelectConfig(idx) {
+  f2SelectedConfig = idx;
+  document.getElementById('f2-radio-0').className = 'config-option__radio' + (idx === 0 ? ' config-option__radio--selected' : '');
+  document.getElementById('f2-radio-1').className = 'config-option__radio' + (idx === 1 ? ' config-option__radio--selected' : '');
+}
+
+/* ===================================================================
+   FLOW 3: Fork Session
+   =================================================================== */
+let f3CurrentStep = 0;
+
+function f3Step(step) {
+  f3CurrentStep = step;
+  document.querySelectorAll('#flow-2 .step-btn').forEach((b, i) => b.classList.toggle('active', i === step));
+  const msgEl = document.getElementById('f3-messages');
+  const barEl = document.getElementById('f3-session-bar').querySelector('.session-bar__content');
+  const inputEl = document.getElementById('f3-input-area');
+  const label = document.getElementById('f3-step-label');
+  const ctx = document.getElementById('f3-context-menu');
+  const modal = document.getElementById('f3-modal-container');
+  const thread = document.getElementById('f3-thread');
+  ctx.innerHTML = '';
+  modal.innerHTML = '';
+
+  let msgs = '';
+  MOCK_HISTORY.forEach(m => {
+    msgs += m.role === 'user' ? userBubble(m.text) : assistantMsg(m.html);
+  });
+
+  switch (step) {
+    case 0: // View session
+      label.textContent = 'Viewing session preview — right-click to fork';
+      msgEl.innerHTML = msgs;
+      barEl.innerHTML = sessionBarHTML('orange', 'Preview', {
+        statusClass: 'status-text--preview',
+        model: 'claude-sonnet-4-6',
+        sid: 'a3f8c1d2...8b7c', sidFull: 'a3f8c1d2-9e7b-4a6f-b5c3-2d1e0f9a8b7c'
+      });
+      inputEl.innerHTML = chatInputHTML({ placeholder: 'Send a message to resume this session...' });
+      break;
+
+    case 1: // Right-click context menu
+      label.textContent = 'Right-click shows context menu with "Fork Session"';
+      msgEl.innerHTML = msgs;
+      barEl.innerHTML = sessionBarHTML('orange', 'Preview', {
+        statusClass: 'status-text--preview',
+        model: 'claude-sonnet-4-6',
+        sid: 'a3f8c1d2...8b7c', sidFull: 'a3f8c1d2-9e7b-4a6f-b5c3-2d1e0f9a8b7c'
+      });
+      inputEl.innerHTML = chatInputHTML({ placeholder: 'Send a message to resume this session...' });
+      // Show context menu positioned in the thread area
+      ctx.innerHTML = `<div class="context-menu" style="top:180px;right:200px;">
+        <button class="context-menu__item" onclick="f3Step(2)">Fork Session</button>
+        <div class="context-menu__divider"></div>
+        <button class="context-menu__item">Copy Session ID</button>
+        <button class="context-menu__item">Export as Markdown</button>
+      </div>`;
+      break;
+
+    case 2: // Confirm fork
+      label.textContent = 'Confirmation dialog before forking';
+      msgEl.innerHTML = msgs;
+      barEl.innerHTML = sessionBarHTML('orange', 'Preview', {
+        statusClass: 'status-text--preview',
+        model: 'claude-sonnet-4-6',
+        sid: 'a3f8c1d2...8b7c', sidFull: 'a3f8c1d2-9e7b-4a6f-b5c3-2d1e0f9a8b7c'
+      });
+      inputEl.innerHTML = chatInputHTML({ placeholder: 'Send a message to resume this session...' });
+      modal.innerHTML = `<div class="config-modal-overlay" onclick="if(event.target===this)f3Step(1)">
+        <div class="fork-dialog">
+          <h3>Fork Session</h3>
+          <p>Create a new session branching from message #6? The original session will remain unchanged.</p>
+          <div class="fork-source">From: a3f8c1d2-9e7b-4a6f-b5c3-2d1e0f9a8b7c</div>
+          <div class="config-modal__actions">
+            <button class="config-modal__btn config-modal__btn--cancel" onclick="f3Step(0)">Cancel</button>
+            <button class="config-modal__btn config-modal__btn--confirm" onclick="f3Step(3)">Fork</button>
+          </div>
+        </div>
+      </div>`;
+      break;
+
+    case 3: // Forked — active chat
+      label.textContent = 'Forked session is now active, chat input enabled';
+      msgs += systemMsg('Forked from session a3f8c1d2...8b7c');
+      msgEl.innerHTML = msgs;
+      barEl.innerHTML = sessionBarHTML('green', 'Idle', {
+        model: 'claude-sonnet-4-6',
+        extra: `<span class="session-bar__item" style="color:var(--color-accent-purple);">Forked</span>`,
+        sid: '7b2e4f9a...c3d1', sidFull: '7b2e4f9a-1d8c-4e6a-a9f2-5b3c7e0d8c3d1'
+      });
+      inputEl.innerHTML = chatInputHTML({ placeholder: 'Continue the forked conversation...' });
+      break;
+  }
+  thread.scrollTop = thread.scrollHeight;
+}
+
+/* ===================================================================
+   FLOW 4: Connect to Running Session
+   =================================================================== */
+let f4CurrentStep = 0;
+
+function f4Step(step) {
+  f4CurrentStep = step;
+  document.querySelectorAll('#flow-3 .step-btn').forEach((b, i) => b.classList.toggle('active', i === step));
+  const content = document.getElementById('f4-content');
+  const barEl = document.getElementById('f4-session-bar').querySelector('.session-bar__content');
+  const inputEl = document.getElementById('f4-input-area');
+  const label = document.getElementById('f4-step-label');
+
+  const sessionList = `
+    <div style="padding:1rem;max-width:600px;margin:0 auto;">
+      <div style="font-size:var(--font-size-sm);color:var(--color-text-secondary);margin-bottom:4px;">Recent Sessions</div>
+      <div style="font-size:var(--font-size-xs);color:var(--color-text-muted);margin-bottom:12px;">Shift+Click to select multiple &middot; Ctrl+Click to toggle</div>
+      <div class="session-strip">
+        <div class="session-strip-item" onclick="f4Step(1)" style="border-color:var(--color-accent-green);">
+          <span class="session-strip-item__dot" style="background:var(--color-accent-green);animation:pulse 1.5s ease-in-out infinite;"></span>
+          <div class="session-strip-item__info">
+            <div class="session-strip-item__title">Refactor auth module</div>
+            <div class="session-strip-item__meta">claude-sonnet-4-6 &middot; 2 minutes ago &middot; 38.2k tokens</div>
+          </div>
+          <span class="session-strip-item__state" style="color:var(--color-accent-green);">Running</span>
+        </div>
+        <div class="session-strip-item">
+          <span class="session-strip-item__dot" style="background:#8b949e;"></span>
+          <div class="session-strip-item__info">
+            <div class="session-strip-item__title">Fix database migration</div>
+            <div class="session-strip-item__meta">claude-sonnet-4-6 &middot; 1 hour ago &middot; 12.4k tokens</div>
+          </div>
+          <span class="session-strip-item__state" style="color:var(--color-text-secondary);">Idle</span>
+        </div>
+        <div class="session-strip-item">
+          <span class="session-strip-item__dot" style="background:var(--color-accent-red);"></span>
+          <div class="session-strip-item__info">
+            <div class="session-strip-item__title">Deploy pipeline config</div>
+            <div class="session-strip-item__meta">claude-sonnet-4-6 &middot; 3 hours ago &middot; Error: process exited with code 1</div>
+          </div>
+          <span class="session-strip-item__state" style="color:var(--color-accent-red);">Error</span>
+        </div>
+      </div>
+    </div>`;
+
+  switch (step) {
+    case 0: // Session list
+      label.textContent = 'Session list with running indicator';
+      content.innerHTML = sessionList;
+      barEl.innerHTML = sessionBarHTML('white', 'No session selected');
+      inputEl.innerHTML = '';
+      break;
+
+    case 1: // Click running session
+      label.textContent = 'Clicked running session — immediately connected';
+      content.innerHTML = `<div class="chat-thread"><div class="chat-thread__content">
+        ${userBubble('Can you help me refactor the authentication module to use JWT tokens instead of session cookies?')}
+        ${assistantMsg(MOCK_HISTORY[1].html)}
+        ${userBubble('Yes, start with the JwtAuth struct and the token generation. Keep the existing session module intact for now.')}
+        ${assistantMsg(MOCK_HISTORY[3].html)}
+        ${userBubble('Now add middleware that validates the JWT on every request')}
+        ${assistantMsg(`
+          ${thinkingBlock('Creating JWT middleware for Axum...')}
+          ${toolUseBlock('Read', 'src/main.rs', { file_path: 'src/main.rs' }, '...')}
+          <p>Creating the middleware now. This will validate the <code>Authorization: Bearer</code> header on every incoming request<span class="streaming-cursor"></span></p>
+        `)}
+      </div></div>`;
+      barEl.innerHTML = sessionBarHTML('green-pulse', 'Running', {
+        statusClass: 'status-text--running',
+        model: 'claude-sonnet-4-6',
+        tokens: '31.4k / 8.9k tokens',
+        duration: '6.3s',
+        sid: 'a3f8c1d2...8b7c', sidFull: 'a3f8c1d2-9e7b-4a6f-b5c3-2d1e0f9a8b7c'
+      });
+      inputEl.innerHTML = chatInputHTML({ disabled: true, placeholder: 'Waiting for response...', showStop: true });
+      break;
+
+    case 2: // Live stream continues
+      label.textContent = 'Live output streams in — connected to running process';
+      content.innerHTML = `<div class="chat-thread"><div class="chat-thread__content">
+        ${userBubble('Can you help me refactor the authentication module to use JWT tokens instead of session cookies?')}
+        ${assistantMsg(MOCK_HISTORY[1].html)}
+        ${userBubble('Yes, start with the JwtAuth struct and the token generation. Keep the existing session module intact for now.')}
+        ${assistantMsg(MOCK_HISTORY[3].html)}
+        ${userBubble('Now add middleware that validates the JWT on every request')}
+        ${assistantMsg(`
+          ${thinkingBlock('Creating JWT middleware for Axum...')}
+          ${toolUseBlock('Read', 'src/main.rs', { file_path: 'src/main.rs' }, '...')}
+          ${toolUseBlock('Write', 'src/middleware/auth.rs', { file_path: 'src/middleware/auth.rs', content: '...(67 lines)' }, null)}
+          <p>I've created the JWT validation middleware. Now wiring it into the router<span class="streaming-cursor"></span></p>
+        `)}
+      </div></div>`;
+      barEl.innerHTML = sessionBarHTML('green-pulse', 'Running', {
+        statusClass: 'status-text--running',
+        model: 'claude-sonnet-4-6',
+        tokens: '35.7k / 11.2k tokens',
+        duration: '14.8s',
+        sid: 'a3f8c1d2...8b7c', sidFull: 'a3f8c1d2-9e7b-4a6f-b5c3-2d1e0f9a8b7c'
+      });
+      inputEl.innerHTML = chatInputHTML({ disabled: true, placeholder: 'Waiting for response...', showStop: true });
+      break;
+
+    case 3: // Send message
+      label.textContent = 'Response completed, user can send messages immediately';
+      content.innerHTML = `<div class="chat-thread"><div class="chat-thread__content">
+        ${userBubble('Can you help me refactor the authentication module to use JWT tokens instead of session cookies?')}
+        ${assistantMsg(MOCK_HISTORY[1].html)}
+        ${userBubble('Yes, start with the JwtAuth struct and the token generation. Keep the existing session module intact for now.')}
+        ${assistantMsg(MOCK_HISTORY[3].html)}
+        ${userBubble('Now add middleware that validates the JWT on every request')}
+        ${assistantMsg(`
+          ${thinkingBlock('Creating JWT middleware for Axum...')}
+          ${toolUseBlock('Read', 'src/main.rs', { file_path: 'src/main.rs' }, '...')}
+          ${toolUseBlock('Write', 'src/middleware/auth.rs', { file_path: 'src/middleware/auth.rs', content: '...(67 lines)' }, null)}
+          ${toolUseBlock('Edit', 'src/main.rs', { file_path: 'src/main.rs', old_string: '.route(...)', new_string: '.layer(jwt_auth).route(...)' }, 'OK')}
+          <p>Done! The JWT middleware is now applied globally. All routes require a valid Bearer token.</p>
+          ${completedBlock(38200, 12840, '18.7s', 5)}
+        `)}
+      </div></div>`;
+      barEl.innerHTML = sessionBarHTML('green', 'Idle', {
+        model: 'claude-sonnet-4-6',
+        tokens: '38.2k / 12.8k tokens',
+        duration: '18.7s',
+        sid: 'a3f8c1d2...8b7c', sidFull: 'a3f8c1d2-9e7b-4a6f-b5c3-2d1e0f9a8b7c'
+      });
+      inputEl.innerHTML = chatInputHTML({ placeholder: 'Type your message...' });
+      break;
+  }
+}
+
+/* ===================================================================
+   FLOW 5: Session State Indicators
+   =================================================================== */
+const STATES = [
+  { dot: 'var(--color-accent-green)', state: 'Running', color: 'var(--color-accent-green)', pulse: true,
+    title: 'Refactor auth module', meta: 'claude-sonnet-4-6 &middot; Active for 2m 34s &middot; 38.2k tokens',
+    desc: '<b>Running</b> — An active Claude CLI process is executing. The green dot pulses to indicate live activity. You can send messages or click Stop to cancel.' },
+  { dot: '#8b949e', state: 'Idle', color: 'var(--color-text-secondary)', pulse: false,
+    title: 'Fix database migration', meta: 'claude-sonnet-4-6 &middot; Completed 1 hour ago &middot; 12.4k tokens',
+    desc: '<b>Idle</b> — No active process. The session exists and can be resumed by sending a message. This is the most common state for completed sessions.' },
+  { dot: 'var(--color-accent-orange)', state: 'Preview', color: 'var(--color-accent-orange)', pulse: false,
+    title: 'Review PR feedback', meta: 'claude-sonnet-4-6 &middot; Loaded from session browser &middot; 8.1k tokens',
+    desc: '<b>Preview</b> — The session has been loaded for viewing but no CLI process has been started. Send a message to resume it. This saves resources by not spawning a process just to browse history.' },
+  { dot: 'var(--color-accent-red)', state: 'Error', color: 'var(--color-accent-red)', pulse: false,
+    title: 'Deploy pipeline config', meta: 'claude-sonnet-4-6 &middot; Failed 3 hours ago &middot; process exited with code 1',
+    desc: '<b>Error</b> — The last execution failed. The red indicator shows something went wrong. You can still resume the session to retry or investigate the failure.' },
+  { dot: 'var(--color-text-muted)', state: 'Stale', color: 'var(--color-text-muted)', pulse: false,
+    title: 'Initial project setup', meta: 'claude-sonnet-4-6 &middot; 45 days ago &middot; 3.2k tokens',
+    desc: '<b>Stale</b> — The session is older than 30 days. It can still be resumed but may have outdated context. The muted indicator de-emphasizes old sessions in the list.' }
+];
+
+function renderFlow5() {
+  const strip = document.getElementById('f5-strip');
+  strip.innerHTML = STATES.map((s, i) => `
+    <div class="session-strip-item" onclick="f5Select(${i})">
+      <span class="session-strip-item__dot" style="background:${s.dot};${s.pulse ? 'animation:pulse 1.5s ease-in-out infinite;' : ''}"></span>
+      <div class="session-strip-item__info">
+        <div class="session-strip-item__title">${s.title}</div>
+        <div class="session-strip-item__meta">${s.meta}</div>
+      </div>
+      <span class="session-strip-item__state" style="color:${s.color};">${s.state}</span>
+    </div>
+  `).join('');
+}
+
+function f5Select(idx) {
+  const detail = document.getElementById('f5-detail');
+  detail.style.display = 'block';
+  detail.innerHTML = `<div style="font-size:var(--font-size-sm);color:var(--color-text-primary);line-height:1.6;">${STATES[idx].desc}</div>`;
+}
+
+/* ===================================================================
+   Init
+   =================================================================== */
+f1Step(0);
+f2Step(0);
+f3Step(0);
+f4Step(0);
+renderFlow5();
+</script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+target/
+src-tauri/target/
+
+# Bun
+bun.lock
+
+# Environment
+.env
+.env.*
+
+# Secrets / harvested auth (defensive: runtime writes these names)
+**/.credentials.json
+**/accounts.json
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Reference repos (under docs/reference/external/)
+docs/reference/external/
+
+# Competitive analysis (kept local, not published)
+docs/research/20260307-t3code-analysis/
+
+# POC throwaway code (under docs/poc/)
+docs/poc/
+
+# Tauri
+src-tauri/icons/
+
+# Claude Code agent worktrees
+.claude/worktrees/

@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claudius - Sidebar V2 Layer 1 (Codebase-First IA)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+*:focus:not(:focus-visible) { outline: none; }
+
+:root {
+  --primary: hsl(30, 26%, 44%);
+  --primary-hover: hsl(30, 26%, 52%);
+  --accent: hsl(28, 53%, 54%);
+  --accent-hover: hsl(28, 53%, 62%);
+  --base: hsl(25, 20%, 4%);
+  --surface: hsl(24, 16%, 8%);
+  --surface-hover: hsl(24, 16%, 12%);
+  --sunken: hsl(25, 20%, 2%);
+  --elevated: hsl(22, 14%, 11%);
+  --stroke: hsl(30, 10%, 20%);
+  --text-default: rgba(255, 248, 240, 0.87);
+  --text-secondary: rgba(255, 248, 240, 0.62);
+  --text-muted: rgba(255, 248, 240, 0.42);
+  --text-inverse: #0C0A08;
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
+  --success: hsl(145, 55%, 42%);
+  --danger: hsl(0, 65%, 50%);
+  --status-error: var(--danger);
+  --status-running: var(--accent);
+  --status-done: var(--success);
+  --font-heading: 'Press Start 2P', cursive;
+  --font-body: 'Silkscreen', sans-serif;
+  --font-mono: monospace;
+  --transition-fast: 150ms ease;
+  --rail-width: 48px;
+}
+
+html, body {
+  height: 100%;
+  font-family: var(--font-body);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+  background: var(--base);
+  color: var(--text-default);
+  overflow: hidden;
+}
+
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--stroke); }
+
+.app { height: 100vh; display: flex; }
+
+/* ========== RAIL ========== */
+.rail {
+  width: var(--rail-width);
+  background: var(--sunken);
+  border-right: 1px solid var(--stroke);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.rail-badge {
+  width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-heading); font-size: 8px;
+  color: var(--text-secondary); background: var(--surface);
+  border: none; cursor: pointer; position: relative;
+  transition: background var(--transition-fast); user-select: none;
+}
+.rail-badge:hover { background: var(--surface-hover); color: var(--text-default); }
+.rail-badge.active { background: var(--primary); color: var(--text-inverse); }
+.rail-badge.active::before {
+  content: ''; position: absolute; left: -6px; top: 6px; bottom: 6px;
+  width: 3px; background: var(--accent);
+}
+.rail-divider { width: 24px; height: 1px; background: var(--stroke); margin: 4px 0; }
+
+.badge-status {
+  position: absolute; bottom: -1px; right: -1px;
+  z-index: 10; pointer-events: none;
+}
+.badge-status-dot { width: 8px; height: 8px; border: 1.5px solid var(--sunken); }
+.badge-status-dot.running { background: var(--status-running); animation: pulse 2s ease-in-out infinite; }
+.badge-status-dot.done { background: var(--status-done); }
+.badge-status-dot.error { background: var(--status-error); }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+/* Tooltip */
+.rail-tooltip {
+  position: fixed; transform: translateY(-50%);
+  background: var(--elevated); border: 1px solid var(--stroke);
+  color: var(--text-default); font-family: var(--font-body); font-size: 12px;
+  padding: 4px 10px; white-space: nowrap; z-index: 10000;
+  box-shadow: var(--shadow-md); pointer-events: none;
+}
+
+/* ========== CONTENT PANEL ========== */
+.content-panel {
+  width: 260px; background: var(--surface);
+  border-right: 1px solid var(--stroke);
+  display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden;
+}
+
+.content-header {
+  padding: 10px 12px; border-bottom: 1px solid var(--stroke);
+  display: flex; align-items: center; gap: 8px; min-height: 40px;
+}
+.content-header h2 {
+  font-family: var(--font-heading); font-size: 8px;
+  color: var(--text-default); letter-spacing: 0.5px;
+  flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.content-header .count { font-size: 11px; color: var(--text-muted); }
+
+.content-body { flex: 1; overflow-y: auto; padding: 4px 0; }
+
+/* ========== CODEBASE ROWS ========== */
+.codebase-group { margin-bottom: 2px; }
+
+.codebase-header {
+  display: flex; align-items: center; padding: 6px 12px; gap: 6px;
+  cursor: pointer; transition: background var(--transition-fast); user-select: none;
+}
+.codebase-header:hover { background: var(--surface-hover); }
+
+.codebase-chevron {
+  width: 12px; font-size: 9px; color: var(--text-muted);
+  transition: transform var(--transition-fast); flex-shrink: 0; text-align: center;
+}
+.codebase-chevron.expanded { transform: rotate(90deg); }
+
+.codebase-name {
+  font-size: 12px; color: var(--text-default); flex: 1;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.codebase-badges { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+
+.codebase-count { font-size: 10px; color: var(--text-muted); font-family: var(--font-mono); }
+
+.status-dot { width: 6px; height: 6px; flex-shrink: 0; }
+.status-dot.running { background: var(--status-running); animation: pulse 2s ease-in-out infinite; }
+.status-dot.done { background: var(--status-done); }
+.status-dot.error { background: var(--status-error); }
+
+/* ========== SECTION HEADERS (inside codebase) ========== */
+.section-header {
+  padding: 6px 12px 3px 30px;
+  font-family: var(--font-heading); font-size: 6px;
+  color: var(--text-muted); letter-spacing: 0.5px; text-transform: uppercase;
+  display: flex; align-items: center; gap: 6px;
+}
+.section-count {
+  font-family: var(--font-mono); font-size: 8px; color: var(--text-muted);
+}
+
+/* ========== SESSION ROWS ========== */
+.session-row {
+  display: flex; align-items: flex-start; padding: 4px 12px 4px 38px;
+  gap: 7px; cursor: pointer; transition: background var(--transition-fast);
+  position: relative;
+}
+.session-row:hover { background: var(--surface-hover); }
+.session-row.selected { background: var(--elevated); }
+.session-row.selected::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+  width: 2px; background: var(--accent);
+}
+
+.session-status-col { width: 6px; padding-top: 4px; flex-shrink: 0; }
+
+.session-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+
+.session-title {
+  font-size: 11px; color: var(--text-default);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.session-attrs { display: flex; align-items: center; gap: 6px; }
+
+.session-config {
+  font-size: 9px; color: var(--accent); font-family: var(--font-mono);
+  background: hsl(28, 53%, 8%); padding: 0 4px; line-height: 1.5;
+}
+
+.session-age { font-size: 10px; color: var(--text-muted); }
+
+/* ========== MAIN ========== */
+.main {
+  flex: 1; display: flex; flex-direction: column;
+  background: var(--base); color: var(--text-muted);
+}
+.main-empty {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 8px;
+}
+.main-empty .icon { font-size: 32px; opacity: 0.3; margin-bottom: 8px; }
+.main-empty h3 { font-family: var(--font-heading); font-size: 10px; color: var(--text-secondary); }
+
+.main-session { flex: 1; display: flex; flex-direction: column; }
+.main-header {
+  padding: 10px 16px; border-bottom: 1px solid var(--stroke);
+  display: flex; align-items: center; gap: 10px;
+}
+.main-header .title { font-family: var(--font-heading); font-size: 9px; color: var(--text-default); flex: 1; }
+.main-subheader {
+  padding: 6px 16px; border-bottom: 1px solid var(--stroke);
+  display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-secondary);
+}
+.main-body {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  color: var(--text-muted); font-size: 12px;
+}
+
+/* ========== EMPTY STATE ========== */
+.empty-state {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; height: 100%; gap: 8px;
+  color: var(--text-muted); font-size: 11px; padding: 16px; text-align: center;
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="rail" id="rail"></div>
+  <div class="content-panel">
+    <div class="content-header" id="contentHeader"></div>
+    <div class="content-body" id="contentBody"></div>
+  </div>
+  <div class="main" id="main">
+    <div class="main-empty">
+      <div class="icon">&#9776;</div>
+      <h3>Select a session</h3>
+      <p>Pick a session from the sidebar, or Ctrl+N for new</p>
+    </div>
+  </div>
+</div>
+<div id="railTooltip" class="rail-tooltip" style="display:none"></div>
+
+<script>
+// ========================================================================
+// DATA — Context > Codebase > Sessions (Active/Recent inside codebase)
+// ========================================================================
+
+const contexts = [
+  { id: 'ctx-claudius',  name: 'Claudius',     letters: 'CL' },
+  { id: 'ctx-app',    name: 'example-app',  letters: 'AP' },
+  { id: 'ctx-prose',     name: 'sibling-project', letters: 'PR' },
+  { id: 'ctx-research',  name: 'AI Research',  letters: 'AI' },
+];
+
+const codebases = [
+  { id: 'cb-claudius',     ctxId: 'ctx-claudius', name: 'claudius',        path: 'C:/Development/claudius' },
+  { id: 'cb-dev-prompts',  ctxId: 'ctx-claudius', name: 'dev-prompts',     path: 'C:/Development/dev-prompts' },
+  { id: 'cb-app-api',   ctxId: 'ctx-app',   name: 'api',             path: 'C:/Development/example-app/api' },
+  { id: 'cb-app-ui',    ctxId: 'ctx-app',   name: 'ui',              path: 'C:/Development/example-app/ui' },
+  { id: 'cb-app-payer', ctxId: 'ctx-app',   name: 'billing-portal',  path: 'C:/Development/example-app/billing-portal' },
+  { id: 'cb-prose-main',   ctxId: 'ctx-prose',    name: 'web-portal',      path: 'D:/projects/sibling-project' },
+  { id: 'cb-prose-cc',     ctxId: 'ctx-prose',    name: 'api-service',     path: 'D:/projects/sibling-project/engineering/cc' },
+  { id: 'cb-ai-bench',     ctxId: 'ctx-research', name: 'llm-benchmarks',  path: 'C:/Research/llm-benchmarks' },
+  { id: 'cb-prior',   ctxId: 'ctx-research', name: 'prior-project',   path: 'C:/projects/prior-project' },
+];
+
+const sessions = [
+  // Claudius - claudius
+  { id: 's1',  cbId: 'cb-claudius',     title: 'Sidebar V2 layer 1 content panel', cfg: null,           age: '20m',  state: 'running' },
+  { id: 's2',  cbId: 'cb-claudius',     title: 'Context badge customization',      cfg: null,           age: '1h',   state: 'running' },
+  { id: 's3',  cbId: 'cb-claudius',     title: 'Fix provider audit issues',        cfg: null,           age: '5h',   state: 'idle' },
+  { id: 's4',  cbId: 'cb-claudius',     title: 'Session lifecycle spec',            cfg: null,           age: '1d',   state: 'idle' },
+  { id: 's5',  cbId: 'cb-claudius',     title: 'Memory architecture R&D',          cfg: 'experimental', age: '3h',   state: 'done' },
+  { id: 's6',  cbId: 'cb-claudius',     title: 'Terminal UI overhaul',             cfg: null,           age: '2d',   state: 'idle' },
+  // Claudius - dev-prompts
+  { id: 's7',  cbId: 'cb-dev-prompts',  title: 'Spec template improvements',       cfg: null,           age: '2d',   state: 'idle' },
+  // example-app
+  { id: 's10', cbId: 'cb-app-api',   title: 'Auth middleware refactor',          cfg: null,           age: '15m',  state: 'running' },
+  { id: 's11', cbId: 'cb-app-api',   title: 'Rate limiter middleware',           cfg: null,           age: '4h',   state: 'idle' },
+  { id: 's12', cbId: 'cb-app-ui',    title: 'Login component redesign',         cfg: 'ui-guy',       age: '1h',   state: 'done' },
+  { id: 's13', cbId: 'cb-app-ui',    title: 'Dark mode token migration',        cfg: 'ui-guy',       age: '2d',   state: 'idle' },
+  { id: 's14', cbId: 'cb-app-payer', title: 'Stripe webhook handler',           cfg: 'infra',        age: '1d',   state: 'idle' },
+  // sibling-project
+  { id: 's20', cbId: 'cb-prose-cc',     title: 'Agent memory consolidation',       cfg: 'agent-a',      age: '1h',   state: 'running' },
+  { id: 's21', cbId: 'cb-prose-cc',     title: 'Persona tuning',                   cfg: 'agent-b',      age: '2h',   state: 'done' },
+  { id: 's22', cbId: 'cb-prose-cc',     title: 'Multi-agent orchestration',        cfg: null,           age: '1d',   state: 'idle' },
+  { id: 's23', cbId: 'cb-prose-main',   title: 'Chapter 14 revision',              cfg: null,           age: '6h',   state: 'idle' },
+  // Research
+  { id: 's30', cbId: 'cb-ai-bench',     title: 'Opus vs Sonnet eval',              cfg: null,           age: '2d',   state: 'done' },
+  { id: 's31', cbId: 'cb-prior',   title: 'Design system Ink-Pixel',          cfg: null,           age: '3d',   state: 'idle' },
+];
+
+// ========================================================================
+// STATE
+// ========================================================================
+
+let activeContext = 'ctx-claudius';
+let expandedCodebases = new Set(['cb-claudius']);
+let selectedSessionId = null;
+
+const $ = s => document.querySelector(s);
+const tooltipEl = $('#railTooltip');
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function getContextCodebases(ctxId) { return codebases.filter(c => c.ctxId === ctxId); }
+function getCodebaseSessions(cbId) { return sessions.filter(s => s.cbId === cbId); }
+function getActiveSessions(cbId) { return getCodebaseSessions(cbId).filter(s => s.state !== 'idle'); }
+function getRecentSessions(cbId) { return getCodebaseSessions(cbId).filter(s => s.state === 'idle'); }
+
+function getCodebaseStatus(cbId) {
+  const ss = getCodebaseSessions(cbId);
+  let err = 0, run = 0, done = 0;
+  for (const s of ss) { if (s.state === 'error') err++; else if (s.state === 'running') run++; else if (s.state === 'done') done++; }
+  if (err > 0) return 'error';
+  if (run > 0) return 'running';
+  if (done > 0) return 'done';
+  return 'idle';
+}
+
+function getContextStatus(ctxId) {
+  const cbs = getContextCodebases(ctxId);
+  let err = 0, run = 0, done = 0;
+  for (const cb of cbs) {
+    const st = getCodebaseStatus(cb.id);
+    if (st === 'error') err++; else if (st === 'running') run++; else if (st === 'done') done++;
+  }
+  if (err > 0) return 'error';
+  if (run > 0) return 'running';
+  if (done > 0) return 'done';
+  return 'idle';
+}
+
+// ========================================================================
+// TOOLTIP
+// ========================================================================
+
+function showTooltip(el, text) {
+  const rect = el.getBoundingClientRect();
+  tooltipEl.style.top = (rect.top + rect.height / 2) + 'px';
+  tooltipEl.style.left = (rect.right + 10) + 'px';
+  tooltipEl.textContent = text;
+  tooltipEl.style.display = '';
+}
+function hideTooltip() { tooltipEl.style.display = 'none'; }
+
+// ========================================================================
+// RAIL
+// ========================================================================
+
+function renderRail() {
+  const rail = $('#rail');
+  rail.innerHTML = '';
+  for (const ctx of contexts) {
+    const btn = document.createElement('button');
+    btn.className = 'rail-badge' + (activeContext === ctx.id ? ' active' : '');
+    const status = getContextStatus(ctx.id);
+    let html = esc(ctx.letters);
+    if (status !== 'idle') {
+      html += `<span class="badge-status"><span class="badge-status-dot ${status}"></span></span>`;
+    }
+    btn.innerHTML = html;
+    btn.onclick = () => { activeContext = ctx.id; expandedCodebases.clear(); renderRail(); renderContent(); };
+    btn.onmouseenter = () => showTooltip(btn, ctx.name);
+    btn.onmouseleave = hideTooltip;
+    rail.appendChild(btn);
+  }
+  const div = document.createElement('div'); div.className = 'rail-divider'; rail.appendChild(div);
+  const addBtn = document.createElement('button');
+  addBtn.className = 'rail-badge';
+  addBtn.textContent = '+';
+  addBtn.style.border = '1px dashed var(--stroke)'; addBtn.style.background = 'transparent'; addBtn.style.color = 'var(--text-muted)';
+  addBtn.onmouseenter = () => showTooltip(addBtn, 'New context');
+  addBtn.onmouseleave = hideTooltip;
+  rail.appendChild(addBtn);
+}
+
+// ========================================================================
+// CONTENT PANEL — Codebase-first IA
+// ========================================================================
+
+function renderContent() {
+  const header = $('#contentHeader');
+  const body = $('#contentBody');
+
+  const ctx = contexts.find(c => c.id === activeContext);
+  const ctxCodebases = getContextCodebases(activeContext);
+
+  header.innerHTML = `<h2>${esc(ctx.name)}</h2><span class="count">${ctxCodebases.length} codebases</span>`;
+  body.innerHTML = '';
+
+  if (ctxCodebases.length === 0) {
+    body.innerHTML = '<div class="empty-state">No codebases in this context</div>';
+    return;
+  }
+
+  for (const cb of ctxCodebases) {
+    body.appendChild(buildCodebaseGroup(cb));
+  }
+}
+
+function buildCodebaseGroup(cb) {
+  const group = document.createElement('div');
+  group.className = 'codebase-group';
+
+  const isExpanded = expandedCodebases.has(cb.id);
+  const allSessions = getCodebaseSessions(cb.id);
+  const activeSessions = getActiveSessions(cb.id);
+  const recentSessions = getRecentSessions(cb.id);
+  const status = getCodebaseStatus(cb.id);
+
+  // Header
+  const header = document.createElement('div');
+  header.className = 'codebase-header';
+  header.title = cb.path;
+
+  let html = `<span class="codebase-chevron ${isExpanded ? 'expanded' : ''}">&#9654;</span>`;
+  if (status !== 'idle') html += `<span class="status-dot ${status}"></span>`;
+  html += `<span class="codebase-name">${esc(cb.name)}</span>`;
+  html += `<span class="codebase-badges"><span class="codebase-count">${allSessions.length}</span></span>`;
+
+  header.innerHTML = html;
+  header.onclick = () => {
+    if (expandedCodebases.has(cb.id)) expandedCodebases.delete(cb.id);
+    else expandedCodebases.add(cb.id);
+    renderContent();
+  };
+  group.appendChild(header);
+
+  // Expanded content: ACTIVE then RECENT inside the codebase
+  if (isExpanded) {
+    // ACTIVE section (only if there are active sessions)
+    if (activeSessions.length > 0) {
+      const secHeader = document.createElement('div');
+      secHeader.className = 'section-header';
+      secHeader.innerHTML = `ACTIVE <span class="section-count">${activeSessions.length}</span>`;
+      group.appendChild(secHeader);
+
+      for (const s of activeSessions) {
+        group.appendChild(buildSessionRow(s));
+      }
+    }
+
+    // RECENT section (only if there are recent sessions)
+    if (recentSessions.length > 0) {
+      const secHeader = document.createElement('div');
+      secHeader.className = 'section-header';
+      secHeader.innerHTML = 'RECENT';
+      group.appendChild(secHeader);
+
+      for (const s of recentSessions) {
+        group.appendChild(buildSessionRow(s));
+      }
+    }
+
+    if (allSessions.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'section-header';
+      empty.style.color = 'var(--text-muted)';
+      empty.style.fontFamily = 'var(--font-body)';
+      empty.style.fontSize = '10px';
+      empty.style.fontStyle = 'italic';
+      empty.textContent = 'No sessions';
+      group.appendChild(empty);
+    }
+  }
+
+  return group;
+}
+
+function buildSessionRow(s) {
+  const row = document.createElement('div');
+  row.className = 'session-row' + (selectedSessionId === s.id ? ' selected' : '');
+
+  let html = '<div class="session-status-col">';
+  if (s.state !== 'idle') html += `<span class="status-dot ${s.state}"></span>`;
+  html += '</div>';
+
+  html += '<div class="session-info">';
+  html += `<span class="session-title">${esc(s.title)}</span>`;
+  html += '<div class="session-attrs">';
+  if (s.cfg) html += `<span class="session-config">${esc(s.cfg)}</span>`;
+  html += `<span class="session-age">${s.age}</span>`;
+  html += '</div></div>';
+
+  row.innerHTML = html;
+  row.onclick = (e) => {
+    e.stopPropagation();
+    selectedSessionId = s.id;
+    if (s.state === 'done') s.state = 'idle';
+    renderRail(); renderContent(); renderMain(s);
+  };
+  return row;
+}
+
+// ========================================================================
+// MAIN PANEL
+// ========================================================================
+
+function renderMain(session) {
+  const main = $('#main');
+  if (!session) {
+    main.innerHTML = '<div class="main-empty"><div class="icon">&#9776;</div><h3>Select a session</h3><p>Pick a session from the sidebar, or Ctrl+N for new</p></div>';
+    return;
+  }
+  const cb = codebases.find(c => c.id === session.cbId);
+  const statusDot = session.state === 'running' ? '<span class="status-dot running" style="width:6px;height:6px"></span>' : '';
+  main.innerHTML = `<div class="main-session">
+    <div class="main-header"><span class="title">${esc(session.title)}</span>${statusDot}</div>
+    <div class="main-subheader">
+      <span>${esc(cb?.name || '?')}</span>
+      <span style="color:var(--text-muted);font-family:var(--font-mono);font-size:10px">${esc(cb?.path || '')}</span>
+      ${session.cfg ? `<span class="session-config">${esc(session.cfg)}</span>` : ''}
+      <span style="margin-left:auto;color:var(--text-muted);font-size:10px">${session.age}</span>
+    </div>
+    <div class="main-body">Chat thread would render here</div>
+  </div>`;
+}
+
+// ========================================================================
+// INIT
+// ========================================================================
+
+renderRail();
+renderContent();
+</script>
+</body>
+</html>

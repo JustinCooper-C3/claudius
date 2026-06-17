@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claudius - Todo Tracker Playground</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --primary: hsl(30, 26%, 44%);
+  --accent: hsl(28, 53%, 54%);
+  --base: hsl(25, 20%, 4%);
+  --surface: hsl(24, 16%, 8%);
+  --surface-hover: hsl(24, 16%, 12%);
+  --sunken: hsl(25, 20%, 2%);
+  --elevated: hsl(22, 14%, 11%);
+  --stroke: hsl(30, 10%, 20%);
+  --stroke-subtle: hsl(30, 10%, 14%);
+  --text-default: rgba(255, 248, 240, 0.87);
+  --text-secondary: rgba(255, 248, 240, 0.62);
+  --text-muted: rgba(255, 248, 240, 0.42);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
+  --success: hsl(145, 55%, 42%);
+  --danger: hsl(0, 65%, 50%);
+  --warning: hsl(35, 80%, 50%);
+  --font-heading: 'Press Start 2P', cursive;
+  --font-body: 'Silkscreen', sans-serif;
+  --font-mono: 'Cascadia Mono', 'Consolas', monospace;
+  --transition-fast: 150ms ease;
+}
+
+html, body {
+  height: 100%;
+  font-family: var(--font-body);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+  background: var(--base);
+  color: var(--text-default);
+  overflow: hidden;
+}
+
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--stroke); border-radius: 2px; }
+
+.app {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ========== WORKSPACE ========== */
+.workspace {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ========== HEADER ========== */
+.header {
+  height: 48px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--stroke);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.header-title {
+  font-family: var(--font-heading);
+  font-size: 10px;
+  color: var(--accent);
+}
+
+.header-session {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* ========== CHAT AREA ========== */
+.chat-area {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 16px;
+}
+
+.chat-content {
+  max-width: 900px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.msg {
+  padding: 12px 16px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.msg-user {
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  color: var(--text-default);
+}
+
+.msg-assistant {
+  color: var(--text-secondary);
+  padding-left: 0;
+}
+
+/* Tool use collapsed block (how we show TodoWrite was called) */
+.tool-use-collapsed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  background: var(--sunken);
+  border: 1px solid var(--stroke-subtle);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  margin: 6px 0;
+  cursor: default;
+}
+
+.tool-use-collapsed .tool-icon {
+  font-size: 11px;
+}
+
+/* ========== SESSION BAR ========== */
+.session-bar {
+  height: 32px;
+  background: var(--sunken);
+  border-top: 1px solid var(--stroke);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 16px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.bar-segment {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+}
+
+.bar-divider {
+  width: 1px;
+  height: 14px;
+  background: var(--stroke);
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.status-dot.running {
+  background: var(--accent);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.status-dot.idle { background: var(--success); }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* ========== TODO CHIP (in session bar) ========== */
+.todo-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: 4px;
+  transition: background var(--transition-fast);
+  user-select: none;
+}
+
+.todo-chip:hover { background: var(--surface-hover); }
+
+.todo-chip-icon {
+  font-size: 10px;
+  color: var(--accent);
+}
+
+.todo-chip-text {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.todo-chip-current {
+  color: var(--text-muted);
+  font-size: 10px;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.todo-chip-arrow {
+  font-size: 8px;
+  color: var(--text-muted);
+  transition: transform var(--transition-fast);
+}
+
+.todo-chip.expanded .todo-chip-arrow {
+  transform: rotate(180deg);
+}
+
+/* ========== MINI PROGRESS BAR ========== */
+.todo-progress-bar {
+  width: 48px;
+  height: 3px;
+  background: var(--stroke);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.todo-progress-fill {
+  height: 100%;
+  background: var(--success);
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+/* ========== POPOVER (fixed position, not clipped) ========== */
+.todo-popover {
+  position: fixed;
+  width: 460px;
+  max-height: 360px;
+  background: var(--elevated);
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  z-index: 999;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+  transform: translateY(4px);
+}
+
+.todo-popover.visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--stroke-subtle);
+  flex-shrink: 0;
+}
+
+.popover-title {
+  font-family: var(--font-heading);
+  font-size: 8px;
+  color: var(--accent);
+  letter-spacing: 1px;
+}
+
+.popover-summary {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.popover-close {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  transition: background var(--transition-fast);
+}
+
+.popover-close:hover {
+  background: var(--surface-hover);
+  color: var(--text-default);
+}
+
+.popover-body {
+  overflow-y: auto;
+  padding: 8px 0;
+  flex: 1;
+}
+
+/* ========== TODO CHECK (shared) ========== */
+.todo-check {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border: 1.5px solid var(--stroke);
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+}
+
+.todo-check.done {
+  background: var(--success);
+  border-color: var(--success);
+  color: var(--base);
+}
+.todo-check.done::after { content: "✓"; }
+
+.todo-check.open { border-color: var(--text-muted); }
+
+.todo-check.in-progress {
+  border-color: var(--accent);
+  background: rgba(196, 132, 72, 0.15);
+}
+.todo-check.in-progress::after {
+  content: "›";
+  color: var(--accent);
+  font-weight: bold;
+}
+
+/* ========== POPOVER ITEMS ========== */
+.popover-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 14px;
+  transition: background var(--transition-fast);
+}
+
+.popover-item:hover { background: var(--surface-hover); }
+
+.popover-item.is-current {
+  background: rgba(196, 132, 72, 0.06);
+  border-left: 2px solid var(--accent);
+  padding-left: 12px;
+}
+
+.popover-item-id {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  width: 24px;
+  margin-top: 1px;
+}
+
+.popover-item-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.popover-item-label {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.popover-item.is-done .popover-item-label {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--stroke);
+}
+
+.popover-item.is-current .popover-item-label { color: var(--text-default); }
+.popover-item.is-open .popover-item-label { color: var(--text-secondary); }
+.popover-item.is-blocked .popover-item-label { color: var(--text-muted); }
+
+.popover-item-meta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  margin-top: 2px;
+}
+
+.blocker-tag {
+  color: var(--warning);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.blocker-tag::before {
+  content: "⚠";
+  font-size: 9px;
+}
+
+/* Popover progress footer */
+.popover-footer {
+  padding: 8px 14px;
+  border-top: 1px solid var(--stroke-subtle);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.popover-progress-bar {
+  flex: 1;
+  height: 4px;
+  background: var(--stroke);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.popover-progress-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.3s ease;
+  background: var(--success);
+}
+
+.popover-progress-text {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+/* ========== CHAT INPUT ========== */
+.chat-input-area {
+  padding: 8px 16px 12px;
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.chat-input-container {
+  max-width: 900px;
+  width: 100%;
+  display: flex;
+  gap: 8px;
+}
+
+.chat-input {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  border-radius: 6px;
+  color: var(--text-default);
+  font-family: var(--font-body);
+  font-size: 13px;
+  padding: 12px 16px;
+  resize: none;
+  outline: none;
+  min-height: 44px;
+}
+
+.chat-input:focus { border-color: var(--primary); }
+
+.chat-send {
+  background: var(--primary);
+  border: none;
+  color: var(--text-default);
+  font-family: var(--font-body);
+  font-size: 12px;
+  padding: 0 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  align-self: flex-end;
+  height: 44px;
+}
+
+/* ========== DEMO CONTROLS ========== */
+.demo-controls {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  background: var(--elevated);
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 1000;
+  font-size: 11px;
+}
+
+.demo-controls h3 {
+  font-family: var(--font-heading);
+  font-size: 7px;
+  color: var(--accent);
+  letter-spacing: 1px;
+  margin-bottom: 4px;
+}
+
+.demo-btn {
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-size: 10px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.demo-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text-default);
+}
+
+.demo-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ========== CLICK-AWAY BACKDROP ========== */
+.popover-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 998;
+  display: none;
+}
+
+.popover-backdrop.visible {
+  display: block;
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="workspace">
+    <!-- Header -->
+    <div class="header">
+      <div class="header-title">CLAUDIUS</div>
+      <div class="header-session">● a1b2c3d4</div>
+    </div>
+
+    <!-- Chat Area -->
+    <div class="chat-area">
+      <div class="chat-content">
+        <div class="msg msg-user">Build the authentication system for Claudius. Start with the provider traits, then implement OAuth, then wire up the Tauri commands.</div>
+
+        <div class="msg msg-assistant">
+          I'll break this down into tasks and work through them systematically.
+          <div class="tool-use-collapsed">
+            <span class="tool-icon">☐</span>
+            <span>TodoWrite — 6 tasks created</span>
+          </div>
+          Starting with B0 — the cross-cutting foundation. I'll set up the core trait definitions first...
+        </div>
+
+        <div class="msg msg-assistant">
+          Done with the schema and plumbing. The core traits are in place with full test coverage.
+          <div class="tool-use-collapsed">
+            <span class="tool-icon">☐</span>
+            <span>TodoWrite — updated (1/6 done)</span>
+          </div>
+          Moving on to B1 — the upload pipeline. Setting up the file handling and chapter extraction...
+        </div>
+
+        <div class="msg msg-assistant">
+          Upload pipeline is wired up. Files go through validation, then get chunked into chapters with metadata extraction.
+          <div class="tool-use-collapsed">
+            <span class="tool-icon">☐</span>
+            <span>TodoWrite — updated (2/6 done)</span>
+          </div>
+          Next up is B2 — the async discovery pipeline with SSE streaming...
+        </div>
+
+        <div class="msg msg-assistant">
+          The discovery pipeline is live. SSE endpoint streams results as they come in, with proper backpressure handling. Had to add a retry queue for transient failures.
+        </div>
+
+        <div class="msg msg-assistant" style="color: var(--text-muted); font-style: italic;">
+          ...conversation continues, tasks progress tracked in the bar below...
+        </div>
+      </div>
+    </div>
+
+    <!-- Session Bar -->
+    <div class="session-bar">
+      <div class="bar-segment">
+        <div class="status-dot running"></div>
+        <span>Running</span>
+      </div>
+
+      <div class="bar-divider"></div>
+
+      <div class="bar-segment">
+        <span style="color: var(--text-muted);">claude-sonnet-4</span>
+      </div>
+
+      <div class="bar-divider"></div>
+
+      <!-- Todo Chip -->
+      <div class="todo-chip" id="todoChip" onclick="toggleTodoPanel(event)">
+        <span class="todo-chip-icon">☐</span>
+        <span class="todo-chip-text" id="chipCounter">1/6</span>
+        <div class="todo-progress-bar">
+          <div class="todo-progress-fill" id="chipProgress" style="width: 16.6%"></div>
+        </div>
+        <span class="todo-chip-current" id="chipCurrentTask">B1: The Drop — upload → project → chapters</span>
+        <span class="todo-chip-arrow">▲</span>
+      </div>
+
+      <div class="bar-divider"></div>
+
+      <div class="bar-segment">
+        <span style="color: var(--text-muted);">4.2k / 890</span>
+      </div>
+
+      <div class="bar-divider"></div>
+
+      <div class="bar-segment">
+        <span style="color: var(--text-muted);">2m 14s</span>
+      </div>
+    </div>
+
+    <!-- Chat Input -->
+    <div class="chat-input-area">
+      <div class="chat-input-container">
+        <textarea class="chat-input" rows="1" placeholder="Send a message..."></textarea>
+        <button class="chat-send">Send</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Click-away backdrop (closes popover) -->
+<div class="popover-backdrop" id="popoverBackdrop" onclick="closeTodoPanel()"></div>
+
+<!-- Popover (lives outside workspace to avoid overflow clipping) -->
+<div class="todo-popover" id="todoPopover">
+  <div class="popover-header">
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <span class="popover-title">TASKS</span>
+      <span class="popover-summary" id="popoverSummary">1 done, 5 open</span>
+    </div>
+    <button class="popover-close" onclick="closeTodoPanel()">×</button>
+  </div>
+  <div class="popover-body" id="popoverBody"></div>
+  <div class="popover-footer">
+    <div class="popover-progress-bar">
+      <div class="popover-progress-fill" id="popoverProgress" style="width: 16.6%"></div>
+    </div>
+    <span class="popover-progress-text" id="popoverProgressText">1/6</span>
+  </div>
+</div>
+
+<!-- Demo Controls -->
+<div class="demo-controls">
+  <h3>DEMO</h3>
+  <button class="demo-btn" onclick="setProgress(0)">0/6 — All open</button>
+  <button class="demo-btn active" onclick="setProgress(1)">1/6 — B1 active</button>
+  <button class="demo-btn" onclick="setProgress(3)">3/6 — B3 active</button>
+  <button class="demo-btn" onclick="setProgress(5)">5/6 — Almost done</button>
+  <button class="demo-btn" onclick="setProgress(6)">6/6 — All done</button>
+</div>
+
+<script>
+const tasks = [
+  { id: 'B0', label: 'Schema & Plumbing — cross-cutting foundation', blocker: null },
+  { id: 'B1', label: 'The Drop — upload → project → chapters', blocker: '#12' },
+  { id: 'B2', label: 'The Discovery — async pipeline + SSE + results', blocker: '#13' },
+  { id: 'B3', label: 'The Polish — error states, metering, rate limits', blocker: '#14' },
+  { id: 'B4', label: 'The Review — multi-specialist editorial pipeline', blocker: '#14' },
+  { id: null, label: 'Build beta readiness roadmap doc', blocker: null },
+];
+
+let currentDone = 1;
+let popoverOpen = false;
+
+function positionPopover() {
+  const chip = document.getElementById('todoChip');
+  const popover = document.getElementById('todoPopover');
+  const chipRect = chip.getBoundingClientRect();
+
+  // Position above the chip, centered on it
+  const popoverWidth = 460;
+  let left = chipRect.left + (chipRect.width / 2) - (popoverWidth / 2);
+
+  // Keep within viewport
+  left = Math.max(8, Math.min(left, window.innerWidth - popoverWidth - 8));
+
+  popover.style.left = left + 'px';
+  popover.style.bottom = (window.innerHeight - chipRect.top + 6) + 'px';
+}
+
+function toggleTodoPanel(e) {
+  if (e) e.stopPropagation();
+  if (popoverOpen) {
+    closeTodoPanel();
+  } else {
+    openTodoPanel();
+  }
+}
+
+function openTodoPanel() {
+  popoverOpen = true;
+  positionPopover();
+  document.getElementById('todoPopover').classList.add('visible');
+  document.getElementById('todoChip').classList.add('expanded');
+  document.getElementById('popoverBackdrop').classList.add('visible');
+
+  // Auto-scroll to current task
+  requestAnimationFrame(() => {
+    const currentItem = document.querySelector('.popover-item.is-current');
+    if (currentItem) {
+      currentItem.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  });
+}
+
+function closeTodoPanel() {
+  popoverOpen = false;
+  document.getElementById('todoPopover').classList.remove('visible');
+  document.getElementById('todoChip').classList.remove('expanded');
+  document.getElementById('popoverBackdrop').classList.remove('visible');
+}
+
+function setProgress(done) {
+  currentDone = done;
+  renderPopover();
+  updateChip();
+  updateDemoButtons();
+}
+
+function renderPopover() {
+  const body = document.getElementById('popoverBody');
+  const total = tasks.length;
+  const openCount = total - currentDone;
+  const currentIdx = currentDone < total ? currentDone : -1;
+
+  body.innerHTML = tasks.map((task, i) => {
+    const isDone = i < currentDone;
+    const isCurrent = i === currentIdx;
+    const isBlocked = !isDone && !isCurrent && task.blocker;
+
+    let stateClass = isDone ? 'is-done' : isCurrent ? 'is-current' : isBlocked ? 'is-blocked' : 'is-open';
+    const checkClass = isDone ? 'done' : isCurrent ? 'in-progress' : 'open';
+    const idLabel = task.id || '•';
+
+    let metaHtml = '';
+    if (isBlocked && task.blocker) {
+      metaHtml = `<div class="popover-item-meta"><span class="blocker-tag">blocked by ${task.blocker}</span></div>`;
+    }
+
+    return `
+      <div class="popover-item ${stateClass}">
+        <div class="todo-check ${checkClass}"></div>
+        <span class="popover-item-id">${idLabel}</span>
+        <div class="popover-item-content">
+          <div class="popover-item-label">${task.label}</div>
+          ${metaHtml}
+        </div>
+      </div>`;
+  }).join('');
+
+  document.getElementById('popoverSummary').textContent =
+    currentDone === total ? `${total} done` : `${currentDone} done, ${openCount} open`;
+
+  const pct = (currentDone / total) * 100;
+  document.getElementById('popoverProgress').style.width = pct + '%';
+  document.getElementById('popoverProgressText').textContent = `${currentDone}/${total}`;
+
+  if (popoverOpen) {
+    positionPopover();
+    requestAnimationFrame(() => {
+      const currentItem = document.querySelector('.popover-item.is-current');
+      if (currentItem) {
+        currentItem.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    });
+  }
+}
+
+function updateChip() {
+  const total = tasks.length;
+  const pct = (currentDone / total) * 100;
+  const currentIdx = currentDone < total ? currentDone : total - 1;
+  const currentTask = tasks[currentIdx];
+
+  document.getElementById('chipCounter').textContent = `${currentDone}/${total}`;
+  document.getElementById('chipProgress').style.width = pct + '%';
+
+  const chipIcon = document.querySelector('.todo-chip-icon');
+  const chipCurrent = document.getElementById('chipCurrentTask');
+
+  if (currentDone === total) {
+    chipIcon.textContent = '☑';
+    chipIcon.style.color = 'var(--success)';
+    chipCurrent.textContent = 'All tasks complete';
+    chipCurrent.style.color = 'var(--success)';
+  } else {
+    chipIcon.textContent = '☐';
+    chipIcon.style.color = 'var(--accent)';
+    chipCurrent.textContent = currentTask.id
+      ? `${currentTask.id}: ${currentTask.label}`
+      : currentTask.label;
+    chipCurrent.style.color = '';
+  }
+}
+
+function updateDemoButtons() {
+  const vals = [0, 1, 3, 5, 6];
+  document.querySelectorAll('.demo-btn').forEach((btn, i) => {
+    btn.classList.toggle('active', vals[i] === currentDone);
+  });
+}
+
+// Reposition on resize
+window.addEventListener('resize', () => {
+  if (popoverOpen) positionPopover();
+});
+
+// Init
+renderPopover();
+updateChip();
+</script>
+
+</body>
+</html>

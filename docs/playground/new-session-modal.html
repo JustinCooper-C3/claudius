@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>New Session Modal — Claudius Playground</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+/* ── Reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── Theme tokens (ink-pixel-dark, hardcoded) ── */
+:root {
+  --base: hsl(25, 20%, 4%);
+  --surface: hsl(24, 16%, 8%);
+  --sunken: hsl(25, 20%, 2%);
+  --elevated: hsl(22, 14%, 11%);
+  --stroke: hsl(30, 10%, 20%);
+  --primary: hsl(30, 26%, 44%);
+  --accent: hsl(28, 53%, 54%);
+  --text-default: rgba(255, 248, 240, 0.87);
+  --text-secondary: rgba(255, 248, 240, 0.62);
+  --text-muted: rgba(255, 248, 240, 0.42);
+  --text-inverse: #0C0A08;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --success: hsl(145, 55%, 42%);
+  --success-bg: hsl(145, 55%, 12%);
+  --danger: hsl(0, 65%, 50%);
+  --info: hsl(210, 65%, 50%);
+  --info-bg: hsl(210, 50%, 12%);
+  --warning: hsl(38, 85%, 55%);
+  --model: hsl(270, 45%, 62%);
+  --model-bg: hsl(270, 45%, 12%);
+  --branch: hsl(185, 50%, 52%);
+  --teal: hsl(165, 45%, 48%);
+  --highlight: hsl(48, 55%, 55%);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
+  --font-heading: 'Press Start 2P', cursive;
+  --font-body: 'Silkscreen', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', monospace;
+  --transition-fast: 150ms ease;
+  --transition-normal: 250ms ease;
+}
+
+html, body {
+  height: 100%;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.6;
+  background: var(--base);
+  color: var(--text-default);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Scrollbar ── */
+* { scrollbar-width: thin; scrollbar-color: var(--stroke) transparent; }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--stroke); border-radius: 3px; }
+
+/* ── Backdrop ── */
+.backdrop {
+  position: fixed; inset: 0;
+  background: var(--overlay);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1000;
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+.backdrop.visible { opacity: 1; }
+
+/* ── Modal Shell ── */
+.modal {
+  width: 560px;
+  height: 420px;
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  box-shadow: var(--shadow-lg);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  transform: scale(0.96); opacity: 0;
+  transition: transform var(--transition-fast), opacity var(--transition-fast);
+}
+.backdrop.visible .modal { transform: scale(1); opacity: 1; }
+
+/* ── Title Bar ── */
+.title-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--stroke);
+  background: var(--elevated);
+  min-height: 40px;
+}
+.title-bar h2 {
+  font-family: var(--font-heading);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.5px;
+  color: var(--text-default);
+}
+.breadcrumb {
+  font-family: var(--font-body);
+  font-size: 11px;
+  color: var(--text-muted);
+  display: flex; align-items: center; gap: 6px;
+}
+.breadcrumb .sep { color: var(--stroke); }
+.breadcrumb .crumb { color: var(--text-secondary); }
+.breadcrumb .crumb.active { color: var(--accent); }
+
+/* ── Panel Container ── */
+.panel-viewport {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ── Panel columns ── */
+.panel-track {
+  display: flex;
+  height: 100%;
+  transition: transform var(--transition-normal);
+}
+
+/* Individual panel wrapper */
+.panel-slot {
+  display: flex;
+  height: 100%;
+  flex-shrink: 0;
+  transition: width var(--transition-normal);
+  overflow: hidden;
+}
+
+/* ── Collapsed rail (left) ── */
+.collapsed-rail {
+  width: 44px;
+  min-width: 44px;
+  background: var(--sunken);
+  border-right: 1px solid var(--stroke);
+  display: flex; flex-direction: column;
+  padding: 6px 0;
+  overflow-y: auto;
+}
+.rail-item {
+  display: flex; align-items: center; justify-content: center;
+  padding: 6px 0;
+  cursor: pointer;
+  position: relative;
+}
+.rail-item.selected::before {
+  content: '';
+  position: absolute; left: 0; top: 2px; bottom: 2px;
+  width: 3px;
+  background: var(--accent);
+}
+.rail-badge {
+  width: 28px; height: 28px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-heading);
+  font-size: 7px;
+  font-weight: 400;
+  color: var(--text-inverse);
+  border: 2px solid transparent;
+  transition: border-color var(--transition-fast);
+}
+.rail-item.selected .rail-badge {
+  border-color: var(--accent);
+}
+.rail-text {
+  width: 44px;
+  text-align: center;
+  font-family: var(--font-body);
+  font-size: 9px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 4px 2px;
+}
+.rail-item.selected .rail-text { color: var(--accent); }
+
+/* ── Active panel ── */
+.active-panel {
+  flex: 1;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+}
+.panel-header {
+  padding: 10px 14px 6px;
+  font-family: var(--font-heading);
+  font-size: 8px;
+  color: var(--text-muted);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--stroke);
+}
+.panel-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+.panel-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 14px;
+  cursor: pointer;
+  border-left: 3px solid transparent;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+.panel-row:hover { background: var(--elevated); }
+.panel-row.highlighted {
+  background: var(--elevated);
+  border-left-color: var(--accent);
+}
+
+/* Badge in row */
+.row-badge {
+  width: 30px; height: 30px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-heading);
+  font-size: 8px;
+  font-weight: 400;
+  color: var(--text-inverse);
+  flex-shrink: 0;
+}
+.row-info { flex: 1; min-width: 0; }
+.row-name {
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--text-default);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.row-meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.row-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+/* Status dot */
+.status-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.status-dot.running { background: var(--success); box-shadow: 0 0 4px var(--success); }
+.status-dot.error { background: var(--danger); }
+
+/* Default badge */
+.lens-default {
+  font-family: var(--font-body);
+  font-size: 9px;
+  color: var(--accent);
+  background: hsl(28, 53%, 14%);
+  padding: 1px 6px;
+  flex-shrink: 0;
+}
+
+/* ── Peek panel (right) ── */
+.peek-panel {
+  width: 140px;
+  min-width: 140px;
+  background: var(--sunken);
+  border-left: 1px solid var(--stroke);
+  opacity: 0.45;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  transition: opacity var(--transition-fast), width var(--transition-normal);
+}
+.peek-panel.hidden { width: 0; min-width: 0; border-left: none; }
+.peek-header {
+  padding: 10px 10px 6px;
+  font-family: var(--font-heading);
+  font-size: 7px;
+  color: var(--text-muted);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--stroke);
+}
+.peek-list {
+  flex: 1; overflow-y: auto; padding: 4px 0;
+}
+.peek-row {
+  padding: 6px 10px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ── Footer / Keyboard Hints ── */
+.modal-footer {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 14px;
+  border-top: 1px solid var(--stroke);
+  background: var(--elevated);
+  min-height: 36px;
+}
+.key-hints {
+  display: flex; gap: 12px;
+}
+.key-hint {
+  display: flex; align-items: center; gap: 4px;
+  font-family: var(--font-body);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+kbd {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 20px; height: 18px;
+  padding: 0 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-secondary);
+  background: var(--sunken);
+  border: 1px solid var(--stroke);
+}
+.step-indicator {
+  font-family: var(--font-body);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+/* ── Toast ── */
+.toast {
+  position: fixed;
+  bottom: 40px; left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: var(--success-bg);
+  border: 1px solid hsl(145, 40%, 25%);
+  color: var(--success);
+  font-family: var(--font-heading);
+  font-size: 9px;
+  padding: 10px 20px;
+  opacity: 0;
+  transition: all 300ms ease;
+  pointer-events: none;
+  z-index: 2000;
+}
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ── Trigger Button (behind modal) ── */
+.trigger-area {
+  display: flex; align-items: center; justify-content: center;
+  height: 100%;
+  flex-direction: column; gap: 16px;
+}
+.trigger-btn {
+  font-family: var(--font-heading);
+  font-size: 10px;
+  color: var(--text-default);
+  background: var(--elevated);
+  border: 1px solid var(--stroke);
+  padding: 12px 24px;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+.trigger-btn:hover { background: var(--surface); }
+.trigger-hint {
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+</style>
+</head>
+<body>
+
+<div class="trigger-area">
+  <button class="trigger-btn" onclick="openModal()">New Session</button>
+  <span class="trigger-hint">or press <kbd>Ctrl+N</kbd></span>
+</div>
+
+<div class="backdrop" id="backdrop" onclick="handleBackdropClick(event)">
+  <div class="modal" id="modal">
+    <!-- Title bar -->
+    <div class="title-bar">
+      <h2>New Session</h2>
+      <div class="breadcrumb" id="breadcrumb"></div>
+    </div>
+
+    <!-- Panel viewport -->
+    <div class="panel-viewport" id="panelViewport"></div>
+
+    <!-- Footer -->
+    <div class="modal-footer">
+      <div class="key-hints">
+        <span class="key-hint"><kbd>&uarr;</kbd><kbd>&darr;</kbd> navigate</span>
+        <span class="key-hint"><kbd>&rarr;</kbd> confirm</span>
+        <span class="key-hint"><kbd>&larr;</kbd> back</span>
+        <span class="key-hint"><kbd>Enter</kbd> select</span>
+        <span class="key-hint"><kbd>Esc</kbd> close</span>
+      </div>
+      <div class="step-indicator" id="stepIndicator"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">Session launched!</div>
+
+<script>
+// ── Mock Data ──
+const BADGE_COLORS = {
+  CL: 'hsl(28, 53%, 54%)',
+  PR: 'hsl(270, 45%, 62%)',
+  AF: 'hsl(185, 50%, 52%)',
+  '..': 'hsl(30, 10%, 30%)',
+};
+
+const DATA = {
+  contexts: [
+    { id: 'claudius', name: 'Claudius', initials: 'CL', color: BADGE_COLORS.CL },
+    { id: 'sibling', name: 'sibling-project', initials: 'PR', color: BADGE_COLORS.PR },
+    { id: 'prior', name: 'prior-project', initials: 'AF', color: BADGE_COLORS.AF },
+    { id: 'ungrouped', name: 'Ungrouped', initials: '..', color: BADGE_COLORS['..'] },
+  ],
+  codebases: {
+    claudius: [
+      { id: 'claudius-core', name: 'claudius-core', sessions: 8, path: 'C:/Development/claudius', running: false },
+      { id: 'claudius-ui', name: 'claudius-ui', sessions: 2, path: 'C:/Development/claudius-ui', running: false },
+      { id: 'claudius-docs', name: 'claudius-docs', sessions: 0, path: 'C:/Development/claudius-docs', running: false },
+    ],
+    sibling: [
+      { id: 'quill', name: 'quill', sessions: 12, path: 'D:/projects/sibling-project/quill', running: true },
+      { id: 'svc-core', name: 'api-service', sessions: 5, path: 'D:/projects/sibling-project/engineering/api-service', running: false },
+      { id: 'demo-engine', name: 'demo-engine', sessions: 1, path: 'D:/projects/sibling-project/engine', running: false },
+      { id: 'demo-web', name: 'demo-web', sessions: 0, path: 'D:/projects/sibling-project/web', running: false },
+    ],
+    'prior': [
+      { id: 'prior', name: 'prior-project', sessions: 6, path: 'C:/projects/prior-project', running: false },
+      { id: 'prior-assets', name: 'prior-assets', sessions: 1, path: 'C:/projects/prior-project/assets', running: false },
+    ],
+    ungrouped: [
+      { id: 'scratch-pad', name: 'scratch-pad', sessions: 0, path: 'C:/scratch', running: false },
+    ],
+  },
+  lenses: {
+    'claudius-core': [
+      { id: 'claude-dev', slug: '.claude-dev', account: 'user@work.example.com', isDefault: true },
+      { id: 'claude-prod', slug: '.claude-prod', account: 'deploy@example.com', isDefault: false },
+    ],
+    'claudius-ui': [{ id: 'claude-dev', slug: '.claude-dev', account: 'user@work.example.com', isDefault: true }],
+    'claudius-docs': [{ id: 'claude-dev', slug: '.claude-dev', account: 'user@work.example.com', isDefault: true }],
+    quill: [{ id: 'claude-dev', slug: '.claude-dev', account: 'user@work.example.com', isDefault: true }],
+    svc-core: [{ id: 'claude-dev', slug: '.claude-dev', account: 'user@work.example.com', isDefault: true }],
+    'demo-engine': [{ id: 'claude-dev', slug: '.claude-dev', account: 'user@work.example.com', isDefault: true }],
+    'demo-web': [{ id: 'claude-dev', slug: '.claude-dev', account: 'user@work.example.com', isDefault: true }],
+    'prior': [{ id: 'claude-dev', slug: '.claude-dev', account: 'user@work.example.com', isDefault: true }],
+    'prior-assets': [{ id: 'claude-dev', slug: '.claude-dev', account: 'user@work.example.com', isDefault: true }],
+    'scratch-pad': [{ id: 'claude-dev', slug: '.claude-dev', account: 'user@work.example.com', isDefault: true }],
+  },
+};
+
+// ── State ──
+const PANELS = ['context', 'codebase', 'lens'];
+let currentPanel = 0;
+let selections = { context: 0, codebase: 0, lens: 0 };
+let isOpen = false;
+
+// ── Helpers ──
+function getContexts() { return DATA.contexts; }
+function getCodebases() {
+  const ctx = DATA.contexts[selections.context];
+  return ctx ? (DATA.codebases[ctx.id] || []) : [];
+}
+function getLenses() {
+  const cbs = getCodebases();
+  const cb = cbs[selections.codebase];
+  return cb ? (DATA.lenses[cb.id] || []) : [];
+}
+function getItemsForPanel(panelIdx) {
+  if (panelIdx === 0) return getContexts();
+  if (panelIdx === 1) return getCodebases();
+  if (panelIdx === 2) return getLenses();
+  return [];
+}
+function getSelectionForPanel(panelIdx) {
+  return selections[PANELS[panelIdx]] || 0;
+}
+function clampSelection(panelIdx) {
+  const items = getItemsForPanel(panelIdx);
+  const key = PANELS[panelIdx];
+  if (selections[key] >= items.length) selections[key] = Math.max(0, items.length - 1);
+}
+
+// ── Rendering ──
+function render() {
+  renderBreadcrumb();
+  renderPanels();
+  renderStepIndicator();
+}
+
+function renderBreadcrumb() {
+  const bc = document.getElementById('breadcrumb');
+  const parts = [];
+  // Always show context selection
+  const ctx = DATA.contexts[selections.context];
+  if (currentPanel > 0 && ctx) {
+    parts.push(`<span class="crumb">${ctx.name}</span>`);
+  }
+  if (currentPanel > 1) {
+    const cbs = getCodebases();
+    const cb = cbs[selections.codebase];
+    if (cb) {
+      parts.push(`<span class="sep">/</span>`);
+      parts.push(`<span class="crumb">${cb.name}</span>`);
+    }
+  }
+  bc.innerHTML = parts.join('');
+}
+
+function renderStepIndicator() {
+  document.getElementById('stepIndicator').textContent = `${currentPanel + 1} / ${PANELS.length}`;
+}
+
+function renderPanels() {
+  const viewport = document.getElementById('panelViewport');
+  viewport.innerHTML = '';
+
+  // Build: collapsed rails (left) + active panel + peek (right)
+  const container = document.createElement('div');
+  container.style.cssText = 'display:flex; width:100%; height:100%;';
+
+  // Collapsed rails for panels before current
+  for (let i = 0; i < currentPanel; i++) {
+    container.appendChild(createCollapsedRail(i));
+  }
+
+  // Active panel
+  container.appendChild(createActivePanel(currentPanel));
+
+  // Peek panel for next
+  if (currentPanel < PANELS.length - 1) {
+    container.appendChild(createPeekPanel(currentPanel + 1));
+  }
+
+  viewport.appendChild(container);
+}
+
+function createCollapsedRail(panelIdx) {
+  const rail = document.createElement('div');
+  rail.className = 'collapsed-rail';
+  const items = getItemsForPanel(panelIdx);
+  const sel = getSelectionForPanel(panelIdx);
+
+  items.forEach((item, i) => {
+    const el = document.createElement('div');
+    el.className = 'rail-item' + (i === sel ? ' selected' : '');
+    el.onclick = (e) => { e.stopPropagation(); goToPanel(panelIdx); };
+
+    if (panelIdx === 0) {
+      // Context: badge
+      el.innerHTML = `<div class="rail-badge" style="background:${item.color}">${item.initials}</div>`;
+    } else if (panelIdx === 1) {
+      // Codebase: text
+      el.innerHTML = `<div class="rail-text">${item.name.substring(0, 8)}</div>`;
+    }
+    rail.appendChild(el);
+  });
+
+  return rail;
+}
+
+function createActivePanel(panelIdx) {
+  const panel = document.createElement('div');
+  panel.className = 'active-panel';
+
+  const headerLabels = ['Select Context', 'Select Codebase', 'Select Lens'];
+  const header = document.createElement('div');
+  header.className = 'panel-header';
+  header.textContent = headerLabels[panelIdx];
+  panel.appendChild(header);
+
+  const list = document.createElement('div');
+  list.className = 'panel-list';
+  const items = getItemsForPanel(panelIdx);
+  const sel = getSelectionForPanel(panelIdx);
+
+  items.forEach((item, i) => {
+    const row = document.createElement('div');
+    row.className = 'panel-row' + (i === sel ? ' highlighted' : '');
+    row.onclick = (e) => {
+      e.stopPropagation();
+      selections[PANELS[panelIdx]] = i;
+      advance();
+    };
+
+    if (panelIdx === 0) {
+      row.innerHTML = renderContextRow(item);
+    } else if (panelIdx === 1) {
+      row.innerHTML = renderCodebaseRow(item);
+    } else if (panelIdx === 2) {
+      row.innerHTML = renderLensRow(item);
+    }
+
+    list.appendChild(row);
+  });
+
+  panel.appendChild(list);
+  return panel;
+}
+
+function renderContextRow(item) {
+  const cbs = DATA.codebases[item.id] || [];
+  return `
+    <div class="row-badge" style="background:${item.color}">${item.initials}</div>
+    <div class="row-info">
+      <div class="row-name">${item.name}</div>
+    </div>
+    <span class="row-count">${cbs.length} codebase${cbs.length !== 1 ? 's' : ''}</span>
+  `;
+}
+
+function renderCodebaseRow(item) {
+  const dot = item.running ? '<span class="status-dot running"></span>' : '';
+  return `
+    <div class="row-info">
+      <div class="row-name">${item.name} ${dot}</div>
+      <div class="row-meta">${item.path}</div>
+    </div>
+    <span class="row-count">${item.sessions} session${item.sessions !== 1 ? 's' : ''}</span>
+  `;
+}
+
+function renderLensRow(item) {
+  const badge = item.isDefault ? '<span class="lens-default">default</span>' : '';
+  return `
+    <div class="row-info">
+      <div class="row-name">${item.slug} ${badge}</div>
+      <div class="row-meta">${item.account}</div>
+    </div>
+  `;
+}
+
+function createPeekPanel(panelIdx) {
+  const peek = document.createElement('div');
+  peek.className = 'peek-panel';
+
+  const headerLabels = ['Context', 'Codebases', 'Lenses'];
+  const header = document.createElement('div');
+  header.className = 'peek-header';
+  header.textContent = headerLabels[panelIdx];
+  peek.appendChild(header);
+
+  const list = document.createElement('div');
+  list.className = 'peek-list';
+
+  // Show preview items based on current selection
+  const items = getItemsForPanel(panelIdx);
+  items.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'peek-row';
+    row.textContent = item.name || item.slug || '';
+    list.appendChild(row);
+  });
+
+  peek.appendChild(list);
+  return peek;
+}
+
+// ── Navigation ──
+function advance() {
+  if (currentPanel < PANELS.length - 1) {
+    // Auto-skip panels with single item
+    const nextItems = getItemsForPanel(currentPanel + 1);
+    if (nextItems.length === 1) {
+      selections[PANELS[currentPanel + 1]] = 0;
+      currentPanel++;
+      // Check if this new panel also has single item
+      if (currentPanel < PANELS.length - 1) {
+        const nextNext = getItemsForPanel(currentPanel + 1);
+        if (nextNext.length === 1) {
+          selections[PANELS[currentPanel + 1]] = 0;
+          currentPanel++;
+        }
+      }
+      if (currentPanel >= PANELS.length - 1) {
+        // We've auto-skipped to the end or a multi-item panel
+        clampSelection(currentPanel);
+        render();
+        // If we ended up on the last panel with single item, launch
+        const finalItems = getItemsForPanel(currentPanel);
+        if (finalItems.length === 1) {
+          launchSession();
+        }
+        return;
+      }
+    }
+    currentPanel++;
+    clampSelection(currentPanel);
+    render();
+  } else {
+    launchSession();
+  }
+}
+
+function goBack() {
+  if (currentPanel > 0) {
+    currentPanel--;
+    render();
+  }
+}
+
+function goToPanel(idx) {
+  if (idx < currentPanel) {
+    currentPanel = idx;
+    render();
+  }
+}
+
+function moveUp() {
+  const key = PANELS[currentPanel];
+  const items = getItemsForPanel(currentPanel);
+  if (items.length === 0) return;
+  selections[key] = (selections[key] - 1 + items.length) % items.length;
+  render();
+}
+
+function moveDown() {
+  const key = PANELS[currentPanel];
+  const items = getItemsForPanel(currentPanel);
+  if (items.length === 0) return;
+  selections[key] = (selections[key] + 1) % items.length;
+  render();
+}
+
+function launchSession() {
+  const ctx = DATA.contexts[selections.context];
+  const cb = getCodebases()[selections.codebase];
+  const lens = getLenses()[selections.lens];
+  closeModal();
+  showToast(`Session launched! ${ctx?.name} / ${cb?.name} / ${lens?.slug}`);
+}
+
+// ── Modal lifecycle ──
+function openModal() {
+  isOpen = true;
+  currentPanel = 0;
+  selections = { context: 0, codebase: 0, lens: 0 };
+  render();
+  const bd = document.getElementById('backdrop');
+  bd.style.display = 'flex';
+  requestAnimationFrame(() => bd.classList.add('visible'));
+}
+
+function closeModal() {
+  isOpen = false;
+  const bd = document.getElementById('backdrop');
+  bd.classList.remove('visible');
+  setTimeout(() => bd.style.display = 'none', 160);
+}
+
+function handleBackdropClick(e) {
+  if (e.target === document.getElementById('backdrop')) closeModal();
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ── Keyboard ──
+document.addEventListener('keydown', (e) => {
+  // Ctrl+N to open
+  if (e.key === 'n' && (e.ctrlKey || e.metaKey) && !isOpen) {
+    e.preventDefault();
+    openModal();
+    return;
+  }
+
+  if (!isOpen) return;
+
+  switch (e.key) {
+    case 'Escape':
+      e.preventDefault();
+      closeModal();
+      break;
+    case 'ArrowUp':
+      e.preventDefault();
+      moveUp();
+      break;
+    case 'ArrowDown':
+      e.preventDefault();
+      moveDown();
+      break;
+    case 'ArrowRight':
+    case 'Enter':
+      e.preventDefault();
+      advance();
+      break;
+    case 'ArrowLeft':
+    case 'Backspace':
+      e.preventDefault();
+      goBack();
+      break;
+  }
+});
+
+// ── Init: modal hidden ──
+document.getElementById('backdrop').style.display = 'none';
+</script>
+</body>
+</html>

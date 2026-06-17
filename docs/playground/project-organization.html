@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claudius - Project Organization Playground</title>
+<style>
+:root {
+  --color-bg-primary: #0d1117;
+  --color-bg-secondary: #161b22;
+  --color-bg-tertiary: #21262d;
+  --color-text-primary: #c9d1d9;
+  --color-text-secondary: #8b949e;
+  --color-text-muted: #484f58;
+  --color-accent-blue: #58a6ff;
+  --color-accent-green: #3fb950;
+  --color-accent-red: #f85149;
+  --color-accent-purple: #d2a8ff;
+  --color-accent-orange: #d29922;
+  --color-border: #30363d;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', monospace;
+  --font-size-base: 0.9rem;
+  --font-size-sm: 0.8rem;
+  --font-size-xs: 0.75rem;
+  --header-height: 48px;
+  --sidebar-width: 300px;
+  --transition-fast: 150ms ease;
+  --transition-normal: 250ms ease;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; font-family: var(--font-sans); font-size: var(--font-size-base);
+  line-height: 1.5; -webkit-font-smoothing: antialiased;
+  background: var(--color-bg-primary); color: var(--color-text-primary); overflow: hidden; }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--color-bg-tertiary); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-text-muted); }
+
+.app { height: 100vh; display: flex; }
+
+/* Sidebar */
+.sidebar { width: var(--sidebar-width); background: var(--color-bg-secondary); border-right: 1px solid var(--color-border);
+  display: flex; flex-direction: column; flex-shrink: 0; }
+.sidebar-header { padding: 12px; border-bottom: 1px solid var(--color-border); display: flex; align-items: center; gap: 8px; }
+.sidebar-header h2 { font-size: var(--font-size-base); font-weight: 600; flex: 1; }
+.sidebar-header button { background: none; border: 1px solid var(--color-border); color: var(--color-text-secondary);
+  padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: var(--font-size-xs); transition: all var(--transition-fast); }
+.sidebar-header button:hover { color: var(--color-text-primary); border-color: var(--color-text-muted); }
+.sidebar-header button.active { color: var(--color-accent-blue); border-color: var(--color-accent-blue); }
+
+/* Search */
+.search-box { padding: 8px 12px; border-bottom: 1px solid var(--color-border); position: relative; }
+.search-box input { width: 100%; background: var(--color-bg-tertiary); border: 1px solid var(--color-border); color: var(--color-text-primary);
+  padding: 6px 28px 6px 28px; border-radius: 6px; font-size: var(--font-size-sm); outline: none; transition: border var(--transition-fast); }
+.search-box input:focus { border-color: var(--color-accent-blue); }
+.search-box input::placeholder { color: var(--color-text-muted); }
+.search-icon { position: absolute; left: 20px; top: 50%; transform: translateY(-50%); color: var(--color-text-muted); font-size: 12px; pointer-events: none; }
+.search-clear { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); background: none; border: none;
+  color: var(--color-text-muted); cursor: pointer; font-size: 14px; line-height: 1; padding: 2px; display: none; }
+.search-clear.visible { display: block; }
+.search-clear:hover { color: var(--color-text-primary); }
+.search-shortcut { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); color: var(--color-text-muted);
+  font-size: var(--font-size-xs); font-family: var(--font-mono); background: var(--color-bg-primary); padding: 1px 5px;
+  border-radius: 3px; border: 1px solid var(--color-border); pointer-events: none; }
+
+/* Tree */
+.tree { flex: 1; overflow-y: auto; padding: 4px 0; }
+.group { margin-bottom: 2px; }
+.group-header { display: flex; align-items: center; padding: 6px 12px; cursor: pointer; user-select: none;
+  color: var(--color-text-secondary); font-size: var(--font-size-sm); font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.04em; transition: background var(--transition-fast); }
+.group-header:hover { background: var(--color-bg-tertiary); }
+.group-header .chevron { width: 16px; font-size: 10px; transition: transform var(--transition-fast); flex-shrink: 0; }
+.group-header .chevron.collapsed { transform: rotate(-90deg); }
+.group-header .group-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-header .count { background: var(--color-bg-tertiary); color: var(--color-text-muted); font-size: var(--font-size-xs);
+  padding: 0 6px; border-radius: 10px; font-weight: 500; margin-left: 6px; }
+.group-header.drop-target { background: rgba(88,166,255,0.1); outline: 1px dashed var(--color-accent-blue); outline-offset: -1px; }
+
+.group-projects { overflow: hidden; }
+.group-projects.collapsed { display: none; }
+
+/* Project items */
+.project-item { display: flex; align-items: flex-start; padding: 6px 12px 6px 28px; cursor: pointer;
+  transition: background var(--transition-fast); position: relative; border: 1px solid transparent; }
+.project-item:hover { background: var(--color-bg-tertiary); }
+.project-item.selected { background: rgba(88,166,255,0.08); }
+.project-item.multi-selected { background: rgba(88,166,255,0.15); border-color: rgba(88,166,255,0.3); }
+.project-item.drag-source { opacity: 0.4; }
+.project-item.drop-before { border-top: 2px solid var(--color-accent-blue); }
+.project-item.drop-after { border-bottom: 2px solid var(--color-accent-blue); }
+.project-item .drag-handle { width: 16px; color: var(--color-text-muted); font-size: 10px; cursor: grab;
+  opacity: 0; transition: opacity var(--transition-fast); flex-shrink: 0; padding-top: 3px; }
+.project-item:hover .drag-handle, .edit-mode .project-item .drag-handle { opacity: 1; }
+.edit-mode .project-item { padding-left: 12px; }
+.project-info { flex: 1; min-width: 0; }
+.project-name { font-size: var(--font-size-sm); color: var(--color-text-primary); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+.project-path { font-size: var(--font-size-xs); color: var(--color-text-muted); font-family: var(--font-mono);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+mark { background: rgba(88,166,255,0.25); color: inherit; border-radius: 2px; padding: 0 1px; }
+
+/* Inline rename */
+.inline-edit { background: var(--color-bg-tertiary); border: 1px solid var(--color-accent-blue); color: var(--color-text-primary);
+  font-size: var(--font-size-sm); padding: 1px 4px; border-radius: 3px; outline: none; width: 100%;
+  font-family: var(--font-sans); }
+
+/* Context menu */
+.context-menu { position: fixed; background: var(--color-bg-secondary); border: 1px solid var(--color-border);
+  border-radius: 8px; padding: 4px; min-width: 180px; z-index: 1000; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+.context-menu-item { padding: 6px 12px; font-size: var(--font-size-sm); color: var(--color-text-primary);
+  cursor: pointer; border-radius: 4px; display: flex; align-items: center; gap: 8px; position: relative; }
+.context-menu-item:hover { background: var(--color-bg-tertiary); }
+.context-menu-item.danger { color: var(--color-accent-red); }
+.context-menu-item .shortcut { margin-left: auto; color: var(--color-text-muted); font-size: var(--font-size-xs);
+  font-family: var(--font-mono); }
+.context-menu-divider { height: 1px; background: var(--color-border); margin: 4px 0; }
+.submenu { position: absolute; left: 100%; top: -4px; background: var(--color-bg-secondary); border: 1px solid var(--color-border);
+  border-radius: 8px; padding: 4px; min-width: 160px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); display: none; }
+.context-menu-item:hover > .submenu { display: block; }
+.submenu-arrow { margin-left: auto; font-size: 10px; color: var(--color-text-muted); }
+
+/* Main content */
+.main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: var(--color-text-muted); }
+.main h3 { font-size: 1.1rem; margin-bottom: 4px; color: var(--color-text-secondary); }
+.main p { font-size: var(--font-size-sm); }
+
+/* Toast */
+.toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 2000; display: flex; flex-direction: column; gap: 8px; }
+.toast { background: var(--color-bg-secondary); border: 1px solid var(--color-border); border-radius: 8px;
+  padding: 10px 16px; font-size: var(--font-size-sm); box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  animation: slideIn 200ms ease; display: flex; align-items: center; gap: 8px; }
+.toast.success { border-color: var(--color-accent-green); }
+.toast.info { border-color: var(--color-accent-blue); }
+.toast.error { border-color: var(--color-accent-red); }
+@keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+/* Help legend */
+.help-legend { padding: 8px 12px; border-top: 1px solid var(--color-border); display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.help-legend span { font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.help-legend kbd { background: var(--color-bg-primary); border: 1px solid var(--color-border); border-radius: 3px;
+  padding: 0 4px; font-family: var(--font-mono); font-size: 10px; }
+
+/* New group input */
+.new-group-row { padding: 6px 12px; }
+.new-group-row input { width: 100%; background: var(--color-bg-tertiary); border: 1px solid var(--color-border);
+  color: var(--color-text-primary); padding: 5px 8px; border-radius: 4px; font-size: var(--font-size-sm); outline: none; }
+.new-group-row input:focus { border-color: var(--color-accent-blue); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <h2>Projects</h2>
+      <button id="btnNewGroup" title="New Group">+ Group</button>
+    </div>
+    <div class="search-box">
+      <span class="search-icon">&#128269;</span>
+      <input type="text" id="searchInput" placeholder="Search projects...">
+      <span class="search-shortcut" id="searchHint">/</span>
+      <button class="search-clear" id="searchClear">&times;</button>
+    </div>
+    <div class="tree" id="tree"></div>
+    <div class="help-legend">
+      <span><kbd>/</kbd> Search</span>
+      <span><kbd>Ctrl</kbd>+Click Multi-select</span>
+      <span><kbd>Shift</kbd>+Click Range</span>
+      <span>Drag to reorder</span>
+      <span>Right-click for menu</span>
+      <span>Double-click to rename</span>
+    </div>
+  </div>
+  <div class="main">
+    <h3>Select a project</h3>
+    <p>Choose a project from the sidebar to get started.</p>
+  </div>
+</div>
+<div class="context-menu" id="contextMenu" style="display:none"></div>
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+const UNGROUPED = '__ungrouped__';
+
+// Sample data
+let groups = [
+  { id: 'work', name: 'Work', collapsed: false },
+  { id: 'personal', name: 'Personal', collapsed: false },
+  { id: 'ai', name: 'AI Research', collapsed: false },
+];
+
+let projects = [
+  { id: 'p1',  name: 'claudius',           path: 'C:/Development/claudius',                group: 'work' },
+  { id: 'p2',  name: 'api-gateway',        path: 'C:/Development/api-gateway',             group: 'work' },
+  { id: 'p3',  name: 'web-portal',         path: 'D:/projects/sibling-project',            group: 'work' },
+  { id: 'p4',  name: 'infra-terraform',    path: 'C:/Development/infra-terraform',         group: 'work' },
+  { id: 'p5',  name: 'billing-service',    path: 'C:/Development/billing-service',         group: 'work' },
+  { id: 'p6',  name: 'dotfiles',           path: 'C:/Users/example/.dotfiles',             group: 'personal' },
+  { id: 'p7',  name: 'blog',               path: 'C:/Projects/blog',                       group: 'personal' },
+  { id: 'p8',  name: 'homelab-ansible',    path: 'D:/Homelab/ansible',                     group: 'personal' },
+  { id: 'p9',  name: 'api-service',        path: 'D:/projects/sibling-project/engineering/cc', group: 'ai' },
+  { id: 'p10', name: 'llm-benchmarks',     path: 'C:/Research/llm-benchmarks',             group: 'ai' },
+  { id: 'p11', name: 'rag-experiments',    path: 'C:/Research/rag-experiments',            group: 'ai' },
+  { id: 'p12', name: 'agent-memory-poc',   path: 'C:/Research/agent-memory-poc',           group: 'ai' },
+  { id: 'p13', name: 'weekend-game-jam',   path: 'D:/GameDev/weekend-jam',                 group: UNGROUPED },
+  { id: 'p14', name: 'rust-playground',    path: 'C:/Learning/rust-playground',            group: UNGROUPED },
+  { id: 'p15', name: 'nvim-config',        path: 'C:/Users/example/.config/nvim',          group: UNGROUPED },
+  { id: 'p16', name: 'scripts',            path: 'C:/Scripts',                             group: UNGROUPED },
+  { id: 'p17', name: 'tax-calculator',     path: 'C:/Projects/tax-calc',                   group: UNGROUPED },
+];
+
+let selectedId = null;
+let multiSelected = new Set();
+let lastClickedId = null;
+let searchQuery = '';
+let dragState = null; // { projectId, sourceGroup }
+
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+
+// --- Render ---
+function render() {
+  const tree = $('#tree');
+  tree.innerHTML = '';
+
+  const q = searchQuery.toLowerCase();
+  const filtered = filterTree(q);
+
+  // Named groups first (in order), then ungrouped last
+  const orderedGroups = [...groups, { id: UNGROUPED, name: 'Ungrouped', collapsed: false, isUngrouped: true }];
+
+  for (const g of orderedGroups) {
+    const gProjects = filtered.get(g.id);
+    if (!gProjects || gProjects.length === 0) {
+      if (!q) {
+        // Show empty group header even with no projects (except ungrouped if truly empty)
+        if (g.isUngrouped && projects.filter(p => p.group === UNGROUPED).length === 0) continue;
+        if (!g.isUngrouped || projects.filter(p => p.group === UNGROUPED).length > 0) {
+          tree.appendChild(buildGroup(g, []));
+        }
+      }
+      continue;
+    }
+    tree.appendChild(buildGroup(g, gProjects));
+  }
+}
+
+function filterTree(q) {
+  const result = new Map();
+  if (!q) {
+    for (const p of projects) {
+      if (!result.has(p.group)) result.set(p.group, []);
+      result.get(p.group).push(p);
+    }
+    return result;
+  }
+
+  // Check if query matches a group name
+  const matchedGroupIds = new Set();
+  for (const g of groups) {
+    if (g.name.toLowerCase().includes(q)) matchedGroupIds.add(g.id);
+  }
+  if ('ungrouped'.includes(q)) matchedGroupIds.add(UNGROUPED);
+
+  for (const p of projects) {
+    const nameMatch = p.name.toLowerCase().includes(q);
+    const pathMatch = p.path.toLowerCase().includes(q);
+    const groupMatch = matchedGroupIds.has(p.group);
+    if (nameMatch || pathMatch || groupMatch) {
+      if (!result.has(p.group)) result.set(p.group, []);
+      result.get(p.group).push(p);
+    }
+  }
+  return result;
+}
+
+function buildGroup(g, gProjects) {
+  const isUngrouped = g.id === UNGROUPED;
+  const totalCount = projects.filter(p => p.group === g.id).length;
+  const collapsed = getCollapsed(g.id);
+
+  const div = document.createElement('div');
+  div.className = 'group';
+  div.dataset.groupId = g.id;
+
+  // Header
+  const header = document.createElement('div');
+  header.className = 'group-header';
+  header.innerHTML = `
+    <span class="chevron ${collapsed ? 'collapsed' : ''}">&#9660;</span>
+    <span class="group-name">${highlight(g.name, searchQuery)}</span>
+    <span class="count">${totalCount}</span>
+  `;
+  header.addEventListener('click', () => toggleGroup(g.id));
+  header.addEventListener('contextmenu', e => { e.preventDefault(); showGroupContext(e, g); });
+  header.addEventListener('dblclick', e => { e.stopPropagation(); if (!isUngrouped) startRenameGroup(g.id, header); });
+
+  // Drop target for group header
+  header.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; header.classList.add('drop-target'); });
+  header.addEventListener('dragleave', () => header.classList.remove('drop-target'));
+  header.addEventListener('drop', e => { e.preventDefault(); header.classList.remove('drop-target'); handleDrop(g.id); });
+
+  div.appendChild(header);
+
+  // Projects list
+  const list = document.createElement('div');
+  list.className = 'group-projects' + (collapsed ? ' collapsed' : '');
+
+  for (const p of gProjects) {
+    list.appendChild(buildProjectItem(p));
+  }
+  div.appendChild(list);
+  return div;
+}
+
+function buildProjectItem(p) {
+  const el = document.createElement('div');
+  el.className = 'project-item';
+  if (p.id === selectedId) el.classList.add('selected');
+  if (multiSelected.has(p.id)) el.classList.add('multi-selected');
+  el.dataset.projectId = p.id;
+  el.draggable = true;
+
+  el.innerHTML = `
+    <span class="drag-handle">&#9776;</span>
+    <div class="project-info">
+      <div class="project-name">${highlight(p.name, searchQuery)}</div>
+      <div class="project-path">${highlight(abbreviatePath(p.path), searchQuery)}</div>
+    </div>
+  `;
+
+  el.addEventListener('click', e => handleProjectClick(e, p));
+  el.addEventListener('contextmenu', e => { e.preventDefault(); showProjectContext(e, p); });
+  el.addEventListener('dblclick', e => { e.stopPropagation(); startRenameProject(p.id, el); });
+
+  // Drag
+  el.addEventListener('dragstart', e => {
+    dragState = { projectId: p.id, sourceGroup: p.group };
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', p.id);
+    requestAnimationFrame(() => el.classList.add('drag-source'));
+  });
+  el.addEventListener('dragend', () => {
+    dragState = null;
+    $$('.drag-source').forEach(x => x.classList.remove('drag-source'));
+    $$('.drop-target').forEach(x => x.classList.remove('drop-target'));
+  });
+
+  return el;
+}
+
+// --- Helpers ---
+function abbreviatePath(p) {
+  return p.length > 40 ? '...' + p.slice(-37) : p;
+}
+
+function highlight(text, q) {
+  if (!q) return escapeHtml(text);
+  const lower = text.toLowerCase();
+  const ql = q.toLowerCase();
+  const idx = lower.indexOf(ql);
+  if (idx === -1) return escapeHtml(text);
+  return escapeHtml(text.slice(0, idx)) + '<mark>' + escapeHtml(text.slice(idx, idx + q.length)) + '</mark>' + escapeHtml(text.slice(idx + q.length));
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// Collapse state stored on group objects or a map
+const collapseState = {};
+function getCollapsed(gid) { return collapseState[gid] || false; }
+function toggleGroup(gid) { collapseState[gid] = !getCollapsed(gid); render(); }
+
+// --- Selection ---
+function handleProjectClick(e, p) {
+  if (e.ctrlKey || e.metaKey) {
+    if (multiSelected.has(p.id)) multiSelected.delete(p.id);
+    else multiSelected.add(p.id);
+    lastClickedId = p.id;
+  } else if (e.shiftKey && lastClickedId) {
+    const allVisible = getVisibleProjectIds();
+    const a = allVisible.indexOf(lastClickedId);
+    const b = allVisible.indexOf(p.id);
+    if (a !== -1 && b !== -1) {
+      const [lo, hi] = a < b ? [a, b] : [b, a];
+      multiSelected.clear();
+      for (let i = lo; i <= hi; i++) multiSelected.add(allVisible[i]);
+    }
+  } else {
+    multiSelected.clear();
+    selectedId = p.id;
+    lastClickedId = p.id;
+    updateMainPanel(p);
+  }
+  render();
+}
+
+function getVisibleProjectIds() {
+  const ids = [];
+  $$('.project-item').forEach(el => ids.push(el.dataset.projectId));
+  return ids;
+}
+
+function updateMainPanel(p) {
+  $('.main').innerHTML = `<h3>${escapeHtml(p.name)}</h3><p style="font-family:var(--font-mono);font-size:var(--font-size-xs)">${escapeHtml(p.path)}</p>`;
+}
+
+// --- Drag & Drop ---
+function handleDrop(targetGroupId) {
+  if (!dragState) return;
+
+  // If multi-selected, move all; otherwise just the dragged one
+  const idsToMove = multiSelected.size > 0 && multiSelected.has(dragState.projectId)
+    ? [...multiSelected]
+    : [dragState.projectId];
+
+  let moved = 0;
+  for (const pid of idsToMove) {
+    const proj = projects.find(p => p.id === pid);
+    if (proj && proj.group !== targetGroupId) {
+      proj.group = targetGroupId;
+      moved++;
+    }
+  }
+
+  if (moved > 0) {
+    const gName = targetGroupId === UNGROUPED ? 'Ungrouped' : groups.find(g => g.id === targetGroupId)?.name;
+    toast(`Moved ${moved} project${moved > 1 ? 's' : ''} to ${gName}`, 'success');
+  }
+  multiSelected.clear();
+  render();
+}
+
+// --- Context Menus ---
+function showProjectContext(e, p) {
+  const menu = $('#contextMenu');
+  const moveItems = buildMoveSubmenu(p);
+
+  menu.innerHTML = `
+    <div class="context-menu-item" data-action="rename">Rename<span class="shortcut">F2</span></div>
+    <div class="context-menu-item" data-action="move">Move to Group<span class="submenu-arrow">&#9654;</span>
+      <div class="submenu">${moveItems}</div>
+    </div>
+    <div class="context-menu-item" data-action="copy">Copy Path<span class="shortcut">Ctrl+C</span></div>
+    <div class="context-menu-divider"></div>
+    <div class="context-menu-item danger" data-action="hide">Hide Project</div>
+  `;
+
+  positionMenu(menu, e);
+
+  menu.querySelector('[data-action="rename"]').onclick = () => { hideMenu(); startRenameProject(p.id); };
+  menu.querySelector('[data-action="copy"]').onclick = () => { hideMenu(); navigator.clipboard?.writeText(p.path); toast('Path copied', 'info'); };
+  menu.querySelector('[data-action="hide"]').onclick = () => { hideMenu(); projects = projects.filter(x => x.id !== p.id); toast(`Hidden: ${p.name}`, 'info'); render(); };
+
+  menu.querySelectorAll('[data-move-to]').forEach(el => {
+    el.onclick = () => {
+      hideMenu();
+      const targetGid = el.dataset.moveTo;
+      const count = multiSelected.size > 0 && multiSelected.has(p.id) ? multiSelected.size : 1;
+      const idsToMove = multiSelected.size > 0 && multiSelected.has(p.id) ? [...multiSelected] : [p.id];
+      idsToMove.forEach(pid => { const pr = projects.find(x => x.id === pid); if (pr) pr.group = targetGid; });
+      const gName = targetGid === UNGROUPED ? 'Ungrouped' : groups.find(g => g.id === targetGid)?.name;
+      toast(`Moved ${count} project${count > 1 ? 's' : ''} to ${gName}`, 'success');
+      multiSelected.clear();
+      render();
+    };
+  });
+}
+
+function buildMoveSubmenu(p) {
+  let html = '';
+  for (const g of groups) {
+    if (g.id === p.group) continue;
+    html += `<div class="context-menu-item" data-move-to="${g.id}">${escapeHtml(g.name)}</div>`;
+  }
+  if (p.group !== UNGROUPED) {
+    html += `<div class="context-menu-item" data-move-to="${UNGROUPED}">Ungrouped</div>`;
+  }
+  return html;
+}
+
+function showGroupContext(e, g) {
+  if (g.id === UNGROUPED) return; // no context menu for ungrouped
+  const menu = $('#contextMenu');
+  menu.innerHTML = `
+    <div class="context-menu-item" data-action="rename">Rename Group</div>
+    <div class="context-menu-divider"></div>
+    <div class="context-menu-item danger" data-action="delete">Delete Group</div>
+  `;
+  positionMenu(menu, e);
+  menu.querySelector('[data-action="rename"]').onclick = () => { hideMenu(); startRenameGroup(g.id); };
+  menu.querySelector('[data-action="delete"]').onclick = () => {
+    hideMenu();
+    // Move projects to ungrouped
+    projects.forEach(p => { if (p.group === g.id) p.group = UNGROUPED; });
+    groups = groups.filter(x => x.id !== g.id);
+    toast(`Deleted group "${g.name}" — projects moved to Ungrouped`, 'info');
+    render();
+  };
+}
+
+function positionMenu(menu, e) {
+  menu.style.display = 'block';
+  menu.style.left = Math.min(e.clientX, window.innerWidth - 200) + 'px';
+  menu.style.top = Math.min(e.clientY, window.innerHeight - 200) + 'px';
+}
+
+function hideMenu() { $('#contextMenu').style.display = 'none'; }
+
+// --- Inline Rename ---
+function startRenameProject(pid, el) {
+  const p = projects.find(x => x.id === pid);
+  if (!p) return;
+  if (!el) el = $(`[data-project-id="${pid}"]`);
+  if (!el) return;
+  const nameEl = el.querySelector('.project-name');
+  const old = p.name;
+  nameEl.innerHTML = `<input class="inline-edit" type="text" value="${escapeHtml(old)}">`;
+  const input = nameEl.querySelector('input');
+  input.focus();
+  input.select();
+  const finish = () => {
+    const v = input.value.trim();
+    if (v && v !== old) { p.name = v; toast(`Renamed to "${v}"`, 'success'); }
+    render();
+  };
+  input.addEventListener('blur', finish);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') input.blur(); if (e.key === 'Escape') { input.value = old; input.blur(); } });
+}
+
+function startRenameGroup(gid, headerEl) {
+  const g = groups.find(x => x.id === gid);
+  if (!g || gid === UNGROUPED) return;
+  if (!headerEl) headerEl = $(`[data-group-id="${gid}"] .group-header`);
+  if (!headerEl) return;
+  const nameEl = headerEl.querySelector('.group-name');
+  const old = g.name;
+  nameEl.innerHTML = `<input class="inline-edit" type="text" value="${escapeHtml(old)}">`;
+  const input = nameEl.querySelector('input');
+  input.focus();
+  input.select();
+  input.addEventListener('click', e => e.stopPropagation());
+  const finish = () => {
+    const v = input.value.trim();
+    if (v && v !== old) { g.name = v; toast(`Group renamed to "${v}"`, 'success'); }
+    render();
+  };
+  input.addEventListener('blur', finish);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') input.blur(); if (e.key === 'Escape') { input.value = old; input.blur(); } });
+}
+
+// --- New Group ---
+$('#btnNewGroup').addEventListener('click', () => {
+  // Insert input row at top of tree
+  const existing = $('.new-group-row');
+  if (existing) { existing.querySelector('input').focus(); return; }
+  const row = document.createElement('div');
+  row.className = 'new-group-row';
+  row.innerHTML = '<input type="text" placeholder="New group name...">';
+  const tree = $('#tree');
+  tree.insertBefore(row, tree.firstChild);
+  const input = row.querySelector('input');
+  input.focus();
+  const finish = () => {
+    const v = input.value.trim();
+    if (v) {
+      const id = 'g_' + Date.now();
+      groups.push({ id, name: v, collapsed: false });
+      toast(`Created group "${v}"`, 'success');
+    }
+    row.remove();
+    render();
+  };
+  input.addEventListener('blur', finish);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') input.blur(); if (e.key === 'Escape') { input.value = ''; input.blur(); } });
+});
+
+// --- Search ---
+const searchInput = $('#searchInput');
+const searchHint = $('#searchHint');
+const searchClear = $('#searchClear');
+
+searchInput.addEventListener('input', () => {
+  searchQuery = searchInput.value;
+  searchHint.style.display = searchQuery ? 'none' : '';
+  searchClear.classList.toggle('visible', !!searchQuery);
+  render();
+});
+searchClear.addEventListener('click', () => { searchInput.value = ''; searchQuery = ''; searchHint.style.display = ''; searchClear.classList.remove('visible'); render(); searchInput.focus(); });
+
+// --- Keyboard shortcuts ---
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); searchInput.focus(); }
+  if (e.key === 'Escape') { hideMenu(); if (document.activeElement === searchInput) searchInput.blur(); }
+});
+
+// Close context menu on click outside
+document.addEventListener('click', e => { if (!$('#contextMenu').contains(e.target)) hideMenu(); });
+
+// --- Toast ---
+function toast(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  $('#toastContainer').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 300ms'; setTimeout(() => el.remove(), 300); }, 2500);
+}
+
+// --- Init ---
+render();
+</script>
+</body>
+</html>

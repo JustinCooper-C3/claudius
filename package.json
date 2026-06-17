@@ -1,0 +1,40 @@
+{
+  "name": "claudius",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit -p tsconfig.build.json && vite build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "biome check src/",
+    "format": "biome format --write src/"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-clipboard-manager": "^2",
+    "@tauri-apps/plugin-opener": "^2.5.3",
+    "@tauri-apps/plugin-window-state": "^2.4.1",
+    "@xterm/addon-fit": "^0.10",
+    "@xterm/addon-webgl": "^0.18",
+    "@xterm/xterm": "^5",
+    "markdown-it": "^14",
+    "pinia": "^2",
+    "shiki": "^3",
+    "splitpanes": "^4",
+    "vue": "^3"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2",
+    "@types/markdown-it": "^14",
+    "@vitejs/plugin-vue": "^5",
+    "@vue/test-utils": "^2",
+    "jsdom": "^25",
+    "sharp": "^0.34.5",
+    "typescript": "^5",
+    "vite": "^7",
+    "vitest": "^4",
+    "vue-tsc": "^2"
+  }
+}
